@@ -106,4 +106,4 @@
 
 ## 6. Status saat ini
 
-Test Phase 0 kontrak sudah dijalankan dan lulus melalui `pnpm verify`. Skenario fisik Phase 4 menunggu Phase 0–3 dan gate fisik Phase 2; waiver sudah ditandatangani 20 Des 2026 dan `Q15_RISK_ACCEPTED=true` di `.env.example`. AC-03/AC-05/AC-09 tidak ditandai lolos penuh; statusnya **waived dengan risiko**.
+Test Phase 0 kontrak sudah dijalankan dan lulus melalui `pnpm verify`. Phase 1 berstatus **siap deploy**: uji internal broker, ACL (positive/negative berbasis pengiriman aktual), retained command, anonymous/wrong password, dan WebSocket internal lolos; AC-06/NFR-01 belum ditandai lolos sampai WSS publik diuji setelah owner membuat tunnel/route Cloudflare. Skenario fisik Phase 4 menunggu Phase 0–3 dan gate fisik Phase 2; waiver sudah ditandatangani 20 Des 2026 dan `Q15_RISK_ACCEPTED=true` di `.env.example`. AC-03/AC-05/AC-09 tidak ditandai lolos penuh; statusnya **waived dengan risiko**.

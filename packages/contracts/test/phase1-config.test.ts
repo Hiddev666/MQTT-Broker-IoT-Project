@@ -55,5 +55,6 @@ describe('Phase 1 broker and tunnel configuration', () => {
     expect(ignore).toContain('infra/mosquitto/acl');
     expect(ignore).toContain('infra/cloudflared/config.yml');
     expect(readRootFile('infra/README.md')).toContain('ketiadaan pengiriman pesan');
+    expect(readRootFile('docs/planning/phase-1-broker-tunnel.md')).toContain('Siap deploy');
   });
 });

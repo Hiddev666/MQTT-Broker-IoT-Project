@@ -5,7 +5,7 @@
 | Fokus | Mosquitto internal TCP + WebSocket, autentikasi, ACL, Cloudflare Tunnel WSS |
 | Gate masuk | Phase 0 selesai; hostname `mqtt.wahidaziz.space` dan `MQTT_WS_PATH=/` dikonfirmasi (Q8) |
 | Gate keluar | WSS eksternal stabil, anonymous ditolak, ACL per device teruji |
-| Status | **Terimplementasi di repo 20 Des 2026; deploy/WSS eksternal menunggu `TUNNEL_TOKEN` + route Cloudflare** |
+| Status | **Siap deploy (20 Des 2026)** — konfigurasi dan uji internal lolos; gate WSS eksternal menunggu `TUNNEL_TOKEN` + route Cloudflare yang dibuat owner via dashboard |
 | Requirement | PRD §8.2F/G, §8.4, §9, §19.1, §24.2, AC-06, NFR-01/02/08 |
 
 ---
@@ -131,19 +131,29 @@ File passwords asli, token tunnel, dan credential tidak boleh masuk repository.
 
 Tool yang direncanakan: `mosquitto_pub`, `mosquitto_sub`, MQTT.js CLI/client WSS, `docker compose config`.
 
+Verifikasi internal yang sudah dijalankan di homelab pada 20 Des 2026:
+
+- `pnpm verify`: build/typecheck lolos; 4 file test, 20 test lolos. `pnpm lint` lolos.
+- Positive: backend → device diterima; `commands/sync/request` device → backend diterima.
+- Negative: anonymous dan wrong password ditolak saat CONNECT; publish lintas device dan subscribe lintas device tidak menghasilkan pengiriman pesan; tidak ada retained command.
+- WebSocket internal `ws://mosquitto:9001/`: HTTP 101, `Sec-WebSocket-Accept` valid, CONNACK `0x00`, PUBACK QoS 1, retain bit `false`.
+- Scan log broker: tidak ditemukan OTP, password, atau token.
+
+Gate WSS eksternal belum dijalankan karena owner akan membuat tunnel dan route `mqtt.wahidaziz.space -> http://mosquitto:9001` melalui dashboard Cloudflare.
+
 ---
 
 ## 6. Definition of Done / gate keluar
 
-- [ ] Listener TCP internal tidak dipublikasikan ke internet.
-- [ ] Listener WebSocket hanya reachable oleh cloudflared/internal network.
-- [ ] Anonymous access nonaktif (NFR-02).
-- [ ] Username/password unik per device dan backend terpisah.
-- [ ] ACL per device lolos positive dan negative test.
-- [ ] WSS eksternal lolos dari luar jaringan (AC-06, NFR-01).
-- [ ] Path WebSocket konsisten (`MQTT_WS_PATH=/` default) dan dapat diubah tanpa hardcode.
-- [ ] Konfigurasi sensitif berasal dari secret/volume, bukan source.
-- [ ] Health check broker tersedia.
+- [x] Listener TCP internal tidak dipublikasikan ke internet.
+- [x] Listener WebSocket hanya reachable oleh cloudflared/internal network.
+- [x] Anonymous access nonaktif (NFR-02).
+- [x] Username/password unik per device dan backend terpisah.
+- [x] ACL per device lolos positive dan negative test (uji pengiriman aktual, bukan SUBACK).
+- [ ] WSS eksternal lolos dari luar jaringan (AC-06, NFR-01) — menunggu token/route Cloudflare.
+- [x] Path WebSocket konsisten (`MQTT_WS_PATH=/` default) dan dapat diubah tanpa hardcode.
+- [x] Konfigurasi sensitif berasal dari secret/volume, bukan source.
+- [x] Health check broker tersedia.
 
 ---
 

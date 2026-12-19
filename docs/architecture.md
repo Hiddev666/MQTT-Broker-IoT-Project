@@ -2,7 +2,7 @@
 
 | Metadata | Value |
 |---|---|
-| Status | Phase 0 selesai; Phase 1 broker/tunnel sudah dikonfigurasi, deploy eksternal menunggu `TUNNEL_TOKEN` |
+| Status | Phase 0 selesai; Phase 1 broker/tunnel **siap deploy** — uji internal lolos, WSS publik menunggu `TUNNEL_TOKEN` + route Cloudflare |
 | Sumber kebenaran | `docs/PRD.md` |
 | Kontrak bersama | `packages/contracts` |
 

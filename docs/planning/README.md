@@ -6,8 +6,8 @@
 | Versi | 1.2.0-planning |
 | Tanggal | 20 Desember 2026 |
 | Sumber kebenaran | `docs/PRD.md` v1.0.0 |
-| Status | Jawaban Q1–Q15 diterima; waiver Q15=C aktif 20 Des 2026; **Phase 0 diimplementasikan**, Phase 1–7 masih rencana |
-| Ruang lingkup saat ini | Phase 0: workspace, `packages/contracts`, konfigurasi dasar, README, dan arsitektur. Broker/runtime/firmware belum dibuat. |
+| Status | Jawaban Q1–Q15 diterima; waiver Q15=C aktif 20 Des 2026; **Phase 0 selesai, Phase 1 siap deploy**, Phase 2–7 masih rencana |
+| Ruang lingkup saat ini | Phase 0: workspace, `packages/contracts`, konfigurasi dasar, README, arsitektur. Phase 1: Docker Compose, Mosquitto/ACL, contoh cloudflared; uji internal lolos, WSS publik menunggu token/route. Firmware/runtime aplikasi belum dibuat. |
 
 ---
 

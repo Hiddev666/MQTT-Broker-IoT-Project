@@ -1,6 +1,6 @@
 # Smart Package Box
 
-> Status: **Phase 0 selesai; Phase 1 konfigurasi broker/tunnel sudah dibuat** 20 Desember 2026. Mosquitto dapat dijalankan internal; WSS publik masih menunggu `TUNNEL_TOKEN` dan route Cloudflare. Firmware, API, worker, dan dashboard belum dibuat.
+> Status: **Phase 0 selesai; Phase 1 siap deploy** 20 Desember 2026. Konfigurasi Mosquitto/ACL dan uji internal (termasuk WSS internal) lolos. Gate WSS publik `mqtt.wahidaziz.space:443/` menunggu `TUNNEL_TOKEN` dan route Cloudflare yang akan dibuat owner via dashboard. Firmware, API, worker, dan dashboard belum dibuat.
 
 Sistem kotak paket pintar berbasis ESP32 WROOM-32 (Arduino framework) dengan akses OTP, timbangan 20 kg, MQTT melalui WebSocket aman (WSS) via Cloudflare Tunnel, backend TypeScript/ESM, dashboard owner, dan notifikasi WhatsApp. PRD tetap berada di [`docs/PRD.md`](docs/PRD.md) sebagai *single source of truth*.
 
@@ -29,10 +29,10 @@ apps/
 packages/
   contracts/              # Phase 0 — enum, topic, Zod schema, DTO, redaction (siap dipakai)
 prisma/                   # Phase 3
+docker-compose.yml        # Phase 1 — Mosquitto + cloudflared (profil tunnel)
 infra/
-  docker/                 # Phase 1
-  mosquitto/              # Phase 1
-  cloudflared/            # Phase 1
+  mosquitto/              # Phase 1 — mosquitto.conf, acl.example, passwords.example
+  cloudflared/            # Phase 1 — config.example.yml (referensi classic tunnel)
 firmware/esp32/           # Phase 2 — Arduino ESP32 WROOM-32, build system sendiri
 docs/
   PRD.md
@@ -40,7 +40,7 @@ docs/
   planning/               # Rencana Phase 0–7, ADR, matriks test, waiver Q15=C
 ```
 
-Direktori fase mendatang sengaja belum berisi kode aplikasi. Package yang sudah diimplementasikan pada Phase 0 hanya `@smartbox/contracts`.
+Direktori fase mendatang sengaja belum berisi kode aplikasi. Yang sudah diimplementasikan: `@smartbox/contracts` (Phase 0) dan konfigurasi broker/tunnel (Phase 1).
 
 ---
 
@@ -49,7 +49,7 @@ Direktori fase mendatang sengaja belum berisi kode aplikasi. Package yang sudah 
 | Phase | Fokus | Gate keluar |
 |---|---|---|
 | 0 | Repository & kontrak | Workspace ESM private, kontrak + test lulus, `.env.example`, `.gitignore`, README, ADR tersedia |
-| 1 | Broker & tunnel | Konfigurasi siap; WSS `mqtt.wahidaziz.space:443/` lolos setelah token/route aktif; anonymous ditolak; ACL per device teruji |
+| 1 | Broker & tunnel | **Siap deploy**: konfigurasi dan uji internal lolos; gate WSS `mqtt.wahidaziz.space:443/` menunggu token/route; anonymous ditolak; ACL per device teruji |
 | 2 | Firmware foundation | FSM/I/O/WSS/boot-safe lolos; solenoid masih mock sampai gate fisik |
 | 3 | Backend + database | OTP end-to-end via MQTT; outbox aman; actuator mock |
 | 4 | Physical delivery | Flyback/TVS + boot-safe lolos; waiver Q15=C aktif; transaksi fisik memakai `SOLENOID_INFERRED` |

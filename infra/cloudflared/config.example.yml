@@ -1,0 +1,12 @@
+# Reference only for classic/config-file tunnels.
+# Phase 1 uses a remote-managed tunnel: cloudflared reads TUNNEL_TOKEN from
+# .env and public hostname routing is configured in the Cloudflare dashboard.
+# Do not commit config.yml or credential JSON files.
+
+tunnel: REPLACE_WITH_TUNNEL_ID
+credentials-file: /etc/cloudflared/REPLACE_WITH_CREDENTIALS.json
+
+ingress:
+  - hostname: mqtt.wahidaziz.space
+    service: http://mosquitto:9001
+  - service: http_status:404

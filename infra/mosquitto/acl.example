@@ -1,0 +1,21 @@
+# Runtime copy: infra/mosquitto/acl (gitignored).
+# Pattern: topic [read|write|readwrite] <filter>
+
+# Device spb-001: owns its events/status and may receive its own commands.
+# commands/sync/request is the documented device-to-backend exception.
+user spb-001
+topic write smartbox/v1/spb-001/events/#
+topic write smartbox/v1/spb-001/commands/sync/request
+topic write smartbox/v1/spb-001/status
+topic read smartbox/v1/spb-001/commands/#
+
+# Backend worker: writes commands, reads device events/status, and consumes
+# the sync-request exception. _health is for broker healthcheck only.
+user smartbox-backend
+topic write smartbox/v1/+/commands/#
+topic write smartbox/v1/_health/#
+topic read smartbox/v1/+/events/#
+topic read smartbox/v1/+/commands/sync/request
+topic read smartbox/v1/+/status
+
+# No `topic readwrite`, no wildcard cross-device access, no $SYS access.

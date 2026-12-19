@@ -19,6 +19,11 @@ mosquitto/passwd
 mosquitto/*.passwd
 infra/mosquitto/passwd
 infra/mosquitto/*.passwd
+infra/mosquitto/acl
+infra/mosquitto/passwords
+infra/cloudflared/config.yml
+infra/cloudflared/*.json
+runtime/
 
 # WhatsApp / Baileys state
 baileys-auth/

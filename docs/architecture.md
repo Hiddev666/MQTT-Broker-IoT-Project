@@ -2,7 +2,7 @@
 
 | Metadata | Value |
 |---|---|
-| Status | Phase 0 selesai; fase runtime berikutnya belum diimplementasi |
+| Status | Phase 0 selesai; Phase 1 broker/tunnel sudah dikonfigurasi, deploy eksternal menunggu `TUNNEL_TOKEN` |
 | Sumber kebenaran | `docs/PRD.md` |
 | Kontrak bersama | `packages/contracts` |
 
@@ -21,6 +21,33 @@
 | Notification worker | 6 | Baileys terpinned, konsumsi outbox `OTP_COURIER` + `DELIVERY_RECEIVED` |
 | Dashboard owner | 5 | Buat OTP, input nomor kurir, monitoring, kalibrasi; polling/SSE, bukan MQTT langsung |
 | `packages/contracts` | 0 | Enum, topic builder, envelope/event/command schema, DTO API, redaction |
+
+---
+
+## 1.1 Topologi jaringan Phase 1
+
+```text
+Internet / ESP32 (WSS :443)
+        |
+        v
+Cloudflare Edge --(remote-managed tunnel)--> cloudflared
+        |                                      |
+        v                                      v
+   mqtt.wahidaziz.space                smartbox_net (bridge)
+                                               |
+                                               v
+                                   mosquitto:9001 websockets
+                                   mosquitto:1883 TCP internal
+                                               ^
+                                               |
+                                     worker/API internal (Phase 3)
+```
+
+- Tidak ada `ports:` di Compose. `1883` dan `9001` tidak dipublikasikan ke host/router.
+- Hanya `cloudflared` yang keluar ke internet; ia menjangkau `mosquitto:9001` melalui `smartbox_net`.
+- `allow_anonymous false`, password unik per principal, dan ACL per device wajib.
+- `commands/sync/request` adalah pengecualian device → backend pada prefix `commands/#`.
+- Persistence dimatikan agar tidak ada command stale/retained setelah restart.
 
 ---
 

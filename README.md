@@ -1,6 +1,6 @@
 # Smart Package Box
 
-> Status: **Phase 0 — repository, kontrak, dan konfigurasi dasar** diimplementasikan 20 Desember 2026. Broker, firmware, API runtime, worker, dashboard, dan Docker Compose **belum** dijalankan pada fase ini.
+> Status: **Phase 0 selesai; Phase 1 konfigurasi broker/tunnel sudah dibuat** 20 Desember 2026. Mosquitto dapat dijalankan internal; WSS publik masih menunggu `TUNNEL_TOKEN` dan route Cloudflare. Firmware, API, worker, dan dashboard belum dibuat.
 
 Sistem kotak paket pintar berbasis ESP32 WROOM-32 (Arduino framework) dengan akses OTP, timbangan 20 kg, MQTT melalui WebSocket aman (WSS) via Cloudflare Tunnel, backend TypeScript/ESM, dashboard owner, dan notifikasi WhatsApp. PRD tetap berada di [`docs/PRD.md`](docs/PRD.md) sebagai *single source of truth*.
 
@@ -49,7 +49,7 @@ Direktori fase mendatang sengaja belum berisi kode aplikasi. Package yang sudah 
 | Phase | Fokus | Gate keluar |
 |---|---|---|
 | 0 | Repository & kontrak | Workspace ESM private, kontrak + test lulus, `.env.example`, `.gitignore`, README, ADR tersedia |
-| 1 | Broker & tunnel | WSS `mqtt.wahidaziz.space:443/` lolos; anonymous ditolak; ACL per device teruji |
+| 1 | Broker & tunnel | Konfigurasi siap; WSS `mqtt.wahidaziz.space:443/` lolos setelah token/route aktif; anonymous ditolak; ACL per device teruji |
 | 2 | Firmware foundation | FSM/I/O/WSS/boot-safe lolos; solenoid masih mock sampai gate fisik |
 | 3 | Backend + database | OTP end-to-end via MQTT; outbox aman; actuator mock |
 | 4 | Physical delivery | Flyback/TVS + boot-safe lolos; waiver Q15=C aktif; transaksi fisik memakai `SOLENOID_INFERRED` |
@@ -128,4 +128,4 @@ Semua nilai sensitif di `.env.example` memakai `CHANGE_ME`. Salin ke `.env` loka
 
 ## 7. Catatan implementasi
 
-Phase 0 tidak membuat Docker Compose, schema Prisma, source API/worker/dashboard, firmware, file `.env` nyata, atau konfigurasi broker. Perubahan kontrak setelah ini wajib melalui ADR baru dan migrasi yang terdokumentasi.
+Phase 1 hanya menambah Docker Compose, konfigurasi Mosquitto/ACL, dan contoh konfigurasi cloudflared. Phase 1 belum membuat schema Prisma, source API/worker/dashboard, firmware, file `.env` nyata, atau kredensial asli di repo. Perubahan kontrak setelah ini wajib melalui ADR baru dan migrasi yang terdokumentasi.

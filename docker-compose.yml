@@ -1,0 +1,59 @@
+name: smart-package-box
+
+# Phase 1 transport only. No API/worker/dashboard/firmware services yet.
+# No ports are published to the host or internet: 1883 and 9001 stay inside
+# smartbox_net. cloudflared reaches mosquitto:9001 over that network and is
+# enabled with: docker compose --profile tunnel up -d cloudflared
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
+    container_name: smartbox-mosquitto
+    restart: unless-stopped
+    networks:
+      - smartbox_net
+    environment:
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      MQTT_HEALTH_USER: ${MQTT_HEALTH_USER:-smartbox-backend}
+      MQTT_HEALTH_TOPIC: ${MQTT_HEALTH_TOPIC:-smartbox/v1/_health/up}
+    volumes:
+      - ./infra/mosquitto:/mosquitto/config
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mosquitto_pub -h 127.0.0.1 -p 1883
+          -u "$$MQTT_HEALTH_USER" -P "$$MQTT_PASSWORD"
+          -t "$$MQTT_HEALTH_TOPIC" -m ok -q 1 >/dev/null 2>&1 || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  cloudflared:
+    profiles:
+      - tunnel
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    container_name: smartbox-cloudflared
+    restart: unless-stopped
+    networks:
+      - smartbox_net
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    command:
+      - tunnel
+      - --no-autoupdate
+      - run
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+
+networks:
+  smartbox_net:
+    driver: bridge
+
+volumes:
+  mosquitto_data:
+  mosquitto_log:

@@ -14,7 +14,8 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
-    "verify": "pnpm build && pnpm typecheck && pnpm test"
+    "verify": "pnpm build && pnpm typecheck && pnpm test",
+    "mosquitto:passwords": "bash scripts/mosquitto-passwords.sh"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

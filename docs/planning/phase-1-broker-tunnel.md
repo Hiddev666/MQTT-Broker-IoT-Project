@@ -5,7 +5,7 @@
 | Fokus | Mosquitto internal TCP + WebSocket, autentikasi, ACL, Cloudflare Tunnel WSS |
 | Gate masuk | Phase 0 selesai; hostname `mqtt.wahidaziz.space` dan `MQTT_WS_PATH=/` dikonfirmasi (Q8) |
 | Gate keluar | WSS eksternal stabil, anonymous ditolak, ACL per device teruji |
-| Status | **Rencana — belum diimplementasi** |
+| Status | **Terimplementasi di repo 20 Des 2026; deploy/WSS eksternal menunggu `TUNNEL_TOKEN` + route Cloudflare** |
 | Requirement | PRD §8.2F/G, §8.4, §9, §19.1, §24.2, AC-06, NFR-01/02/08 |
 
 ---
@@ -71,7 +71,7 @@ ACL yang direncanakan:
 | backend worker | `smartbox/v1/+/commands/#` | `smartbox/v1/+/events/#`, `smartbox/v1/+/status` |
 | device lain | hanya topic miliknya | hanya topic miliknya |
 
-Catatan: `commands/sync/request` tetap dipublish device sesuai PRD §10.1; ACL device mengizinkan prefix `commands/#` untuk subscribe, jadi tidak bentrok. Jika ternyata diputuskan request harus lewat `events/`, lakukan ADR + update firmware/worker.
+Catatan: `commands/sync/request` tetap dipublish device sesuai PRD §10.1. ACL device mengizinkan subscribe `commands/#` **dan** secara eksplisit mengizinkan publish `commands/sync/request` miliknya; backend mengizinkan subscribe pada topik tersebut. Jika ternyata diputuskan request harus lewat `events/`, lakukan ADR + update firmware/worker.
 
 **Output:** tidak ada cross-device publish/subscribe.
 

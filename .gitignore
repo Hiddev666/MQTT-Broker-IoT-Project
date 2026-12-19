@@ -1,0 +1,44 @@
+# Dependencies and build artifacts
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.env
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+mosquitto/passwd
+mosquitto/*.passwd
+infra/mosquitto/passwd
+infra/mosquitto/*.passwd
+
+# WhatsApp / Baileys state
+baileys-auth/
+**/baileys-auth/
+**/.auth_state/
+**/auth_state/
+
+# Firmware build artifacts
+firmware/esp32/.pio/
+firmware/esp32/build/
+firmware/esp32/.arduino15/
+*.elf
+*.bin
+*.hex
+
+# Logs and OS files
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini

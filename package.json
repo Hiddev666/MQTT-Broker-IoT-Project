@@ -1,0 +1,24 @@
+{
+  "name": "smart-package-box",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Smart Package Box monorepo - Phase 0 repository and contracts",
+  "type": "module",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "verify": "pnpm build && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

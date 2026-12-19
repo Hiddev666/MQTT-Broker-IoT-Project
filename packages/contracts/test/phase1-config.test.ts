@@ -29,6 +29,8 @@ describe('Phase 1 broker and tunnel configuration', () => {
     expect(config).toContain('password_file /mosquitto/config/passwd');
     expect(config).toContain('acl_file /mosquitto/config/acl');
     expect(config).toContain('persistence false');
+    expect(config).toContain('max_packet_size 16384');
+    expect(config).not.toContain('message_size_limit');
   });
 
   it('grants the sync-request exception without cross-device readwrite', () => {

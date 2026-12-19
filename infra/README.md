@@ -45,16 +45,45 @@ docker compose exec mosquitto mosquitto_sub -h 127.0.0.1 -p 1883 \
 
 Negative test:
 
+> Catatan: pada MQTT 3.1.1, Mosquitto dapat tetap mengirim SUBACK QoS 0 untuk subscription yang tidak diizinkan, tetapi tidak akan meneruskan pesan. Karena itu, negative test ACL harus memeriksa **ketiadaan pengiriman pesan**, bukan hanya exit code `mosquitto_pub`/`mosquitto_sub`.
+
 ```bash
-# anonymous harus ditolak
+# anonymous harus ditolak saat CONNECT (exit 5)
 docker compose exec mosquitto mosquitto_pub -h 127.0.0.1 -p 1883 \
   -t smartbox/v1/spb-001/status -m probe 2>&1
 
-# device tidak boleh publish ke device lain
-docker compose exec mosquitto mosquitto_pub -h 127.0.0.1 -p 1883 \
-  -u spb-001 -P "$MQTT_DEVICE_PASSWORD" \
-  -t smartbox/v1/spb-002/events/door.state -m probe 2>&1
+# device tidak boleh publish ke topik device lain.
+# Backend subscribe ke events semua device; tidak boleh menerima probe spb-002.
+docker compose exec -e "MQTT_DEVICE_PASSWORD=$MQTT_DEVICE_PASSWORD" mosquitto sh -c '
+  timeout 5 mosquitto_sub -h 127.0.0.1 -p 1883 \
+    -u smartbox-backend -P "$MQTT_PASSWORD" \
+    -t "smartbox/v1/+/events/#" -C 1 -W 4 >/tmp/spb_neg_pub.out 2>/dev/null &
+  pid=$!
+  sleep 1
+  mosquitto_pub -h 127.0.0.1 -p 1883 \
+    -u spb-001 -P "$MQTT_DEVICE_PASSWORD" \
+    -t smartbox/v1/spb-002/events/door.state -m acl-probe -q 1
+  wait "$pid" || true
+  if [ -s /tmp/spb_neg_pub.out ]; then echo FAIL; else echo PASS; fi
+'
+
+# device tidak boleh menerima command device lain.
+# Device subscribe ke command spb-002; backend publish; tidak boleh diterima.
+docker compose exec -e "MQTT_DEVICE_PASSWORD=$MQTT_DEVICE_PASSWORD" mosquitto sh -c '
+  timeout 5 mosquitto_sub -h 127.0.0.1 -p 1883 \
+    -u spb-001 -P "$MQTT_DEVICE_PASSWORD" \
+    -t "smartbox/v1/spb-002/commands/#" -C 1 -W 4 >/tmp/spb_neg_sub.out 2>/dev/null &
+  pid=$!
+  sleep 1
+  mosquitto_pub -h 127.0.0.1 -p 1883 \
+    -u smartbox-backend -P "$MQTT_PASSWORD" \
+    -t smartbox/v1/spb-002/commands/access/grant -m acl-probe -q 1
+  wait "$pid" || true
+  if [ -s /tmp/spb_neg_sub.out ]; then echo FAIL; else echo PASS; fi
+'
 ```
+
+Jalankan dengan variabel `MQTT_PASSWORD` dan `MQTT_DEVICE_PASSWORD` sudah diekspor dari `.env`.
 
 ## 4. Verifikasi WSS eksternal
 

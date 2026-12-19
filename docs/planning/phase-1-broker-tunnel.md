@@ -124,7 +124,7 @@ File passwords asli, token tunnel, dan credential tidak boleh masuk repository.
 | External WSS connect | Berhasil via `wss://mqtt.wahidaziz.space:443/` |
 | Anonymous | Ditolak |
 | Wrong password | Ditolak |
-| ACL device A → device B | Ditolak publish & subscribe |
+| ACL device A → device B | Tidak ada pesan terkirim/diterima; SUBACK 3.1.1 bisa tetap 0, jadi uji pengiriman aktual |
 | WebSocket upgrade | Handshake sukses, MQTT CONNECT sukses |
 | Retained command | Tidak ada command unlock retained |
 | Log scan | Tidak ada OTP/secret di log broker |

@@ -5,7 +5,7 @@
 | Fokus | Mosquitto internal TCP + WebSocket, autentikasi, ACL, Cloudflare Tunnel WSS |
 | Gate masuk | Phase 0 selesai; hostname `mqtt.wahidaziz.space` dan `MQTT_WS_PATH=/` dikonfirmasi (Q8) |
 | Gate keluar | WSS eksternal stabil, anonymous ditolak, ACL per device teruji |
-| Status | **Siap deploy (20 Des 2026)** — konfigurasi dan uji internal lolos; gate WSS eksternal menunggu `TUNNEL_TOKEN` tunnel MQTT khusus + route Cloudflare yang dibuat owner via dashboard |
+| Status | **Siap deploy (20 Des 2026)** — konfigurasi dan uji internal lolos; gate WSS eksternal menunggu verifikasi route tunnel existing `mqtt.wahidaziz.space -> http://127.0.0.1:9001` stabil (tanpa connector duplikat/502) |
 | Requirement | PRD §8.2F/G, §8.4, §9, §19.1, §24.2, AC-06, NFR-01/02/08 |
 
 ---
@@ -78,14 +78,15 @@ Catatan: `commands/sync/request` tetap dipublish device sesuai PRD §10.1. ACL d
 ### WP1.3 — Cloudflare Tunnel
 
 1. Pakai public hostname `mqtt.wahidaziz.space` (Q8). Hostname dashboard `smartbox.wahidaziz.space` dipakai Phase 5.
-2. Buat **tunnel Cloudflare khusus MQTT** (remote-managed). Jangan gunakan tunnel homelab bersama: connector MQTT harus berjalan sebagai container `cloudflared` di `smartbox_net` agar resolve `mosquitto:9001`, dan connector ganda pada tunnel bersama dapat menyebabkan 502 intermiten serta memperluas blast radius token.
-3. Route ke origin `http://mosquitto:9001` (HTTP, bukan HTTPS). Path kosong (`/`).
-4. Pastikan WebSocket upgrade aktif.
-5. Samakan path di tiga titik: Mosquitto listener, tunnel route, dan firmware. Default `MQTT_WS_PATH=/`; jangan menambahkan `/mqtt`. Nilai ini harus bisa diubah via environment/konfigurasi tunnel tanpa mengubah source.
-6. Jangan pasang Cloudflare Access login UI untuk endpoint device.
-7. Simpan tunnel token/credential sebagai secret, bukan file commit. Hapus route MQTT lama dari tunnel homelab existing setelah cutover.
+2. Default homelab: pakai **tunnel Cloudflare existing** yang connector-nya sudah berjalan sebagai service host (`cloudflared.service`).
+3. Route ke origin `http://127.0.0.1:9001` (HTTP, bukan HTTPS). Path kosong (`/`). Ini dipakai karena connector host tidak berada di Docker network; `mosquitto:9001` tidak resolve dari host.
+4. Compose mem-bind `9001` hanya ke loopback host (`127.0.0.1:9001:9001`). Port `1883` tetap tidak dipublish. Jangan expose `9001` ke `0.0.0.0`/LAN.
+5. Pastikan WebSocket upgrade aktif.
+6. Samakan path di tiga titik: Mosquitto listener, tunnel route, dan firmware. Default `MQTT_WS_PATH=/`; jangan menambahkan `/mqtt`. Nilai ini harus bisa diubah via environment/konfigurasi tunnel tanpa mengubah source.
+7. Jangan pasang Cloudflare Access login UI untuk endpoint device.
+8. Pastikan **tidak ada connector duplikat/asing** pada tunnel yang sama. Connector ganda dapat menyebabkan 502 intermiten. Jika isolasi penuh dibutuhkan, gunakan tunnel/token MQTT khusus + profil docker cloudflared.
 
-**Output:** `wss://<host>:443/<path>` siap dipakai firmware melalui tunnel MQTT khusus.
+**Output:** `wss://<host>:443/<path>` siap dipakai firmware melalui tunnel existing yang stabil.
 
 ### WP1.4 — Uji konektivitas
 

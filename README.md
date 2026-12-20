@@ -1,6 +1,6 @@
 # Smart Package Box
 
-> Status: **Phase 0 selesai; Phase 1 siap deploy** 20 Desember 2026. Konfigurasi Mosquitto/ACL dan uji internal (termasuk WSS internal) lolos. Gate WSS publik `mqtt.wahidaziz.space:443/` menunggu `TUNNEL_TOKEN` dan route Cloudflare yang akan dibuat owner via dashboard. Firmware, API, worker, dan dashboard belum dibuat.
+> Status: **Phase 0 selesai; Phase 1 siap deploy** 20 Desember 2026. Konfigurasi Mosquitto/ACL dan uji internal (termasuk WSS internal) lolos. Gate WSS publik `mqtt.wahidaziz.space:443/` memakai tunnel Cloudflare existing (host cloudflared) dan menunggu route `mqtt.wahidaziz.space -> http://127.0.0.1:9001` diverifikasi stabil (tanpa connector duplikat/502). Firmware, API, worker, dan dashboard belum dibuat.
 
 Sistem kotak paket pintar berbasis ESP32 WROOM-32 (Arduino framework) dengan akses OTP, timbangan 20 kg, MQTT melalui WebSocket aman (WSS) via Cloudflare Tunnel, backend TypeScript/ESM, dashboard owner, dan notifikasi WhatsApp. PRD tetap berada di [`docs/PRD.md`](docs/PRD.md) sebagai *single source of truth*.
 
@@ -49,7 +49,7 @@ Direktori fase mendatang sengaja belum berisi kode aplikasi. Yang sudah diimplem
 | Phase | Fokus | Gate keluar |
 |---|---|---|
 | 0 | Repository & kontrak | Workspace ESM private, kontrak + test lulus, `.env.example`, `.gitignore`, README, ADR tersedia |
-| 1 | Broker & tunnel | **Siap deploy**: konfigurasi dan uji internal lolos; gate WSS `mqtt.wahidaziz.space:443/` menunggu token/route; anonymous ditolak; ACL per device teruji |
+| 1 | Broker & tunnel | **Siap deploy**: konfigurasi dan uji internal lolos; gate WSS `mqtt.wahidaziz.space:443/` menunggu route tunnel existing stabil (tanpa connector duplikat/502); anonymous ditolak; ACL per device teruji |
 | 2 | Firmware foundation | FSM/I/O/WSS/boot-safe lolos; solenoid masih mock sampai gate fisik |
 | 3 | Backend + database | OTP end-to-end via MQTT; outbox aman; actuator mock |
 | 4 | Physical delivery | Flyback/TVS + boot-safe lolos; waiver Q15=C aktif; transaksi fisik memakai `SOLENOID_INFERRED` |

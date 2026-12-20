@@ -7,7 +7,7 @@ function readRootFile(name: string): string {
 }
 
 describe('Phase 1 broker and tunnel configuration', () => {
-  it('keeps broker ports unpublished and pins both images', () => {
+  it('keeps MQTT exposure fail-secure and pins both images', () => {
     const compose = readRootFile('docker-compose.yml');
 
     expect(compose).toContain('name: smart-package-box');
@@ -15,7 +15,11 @@ describe('Phase 1 broker and tunnel configuration', () => {
     expect(compose).toContain('eclipse-mosquitto:2.0.23@sha256:');
     expect(compose).toContain('cloudflare/cloudflared:2026.12.2@sha256:');
     expect(compose).toMatch(/profiles:\s*\n\s*- tunnel/);
-    expect(compose).not.toMatch(/^\s+ports:/m);
+    // Existing-tunnel mode: only WebSocket listener is bound to loopback for host cloudflared.
+    expect(compose).toContain('"127.0.0.1:9001:9001"');
+    expect(compose).not.toMatch(/^\s+-\s*"?1883/m);
+    expect(compose).not.toMatch(/^\s+-\s*"?9001:9001"?\s*$/m);
+    expect(compose).not.toMatch(/0\.0\.0\.0:9001/);
   });
 
   it('configures two authenticated listeners without stale command persistence', () => {

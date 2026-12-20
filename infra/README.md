@@ -1,12 +1,12 @@
 # Infra — Phase 1 Broker & Tunnel
 
-> Status: konfigurasi siap deploy. Gate WSS eksternal baru lolos setelah tunnel MQTT khusus aktif (`TUNNEL_TOKEN`) dan route Cloudflare diverifikasi.
+> Status: konfigurasi siap deploy. Gate WSS eksternal baru lolos setelah route Cloudflare pada tunnel existing diverifikasi stabil (tanpa 502 intermiten).
 
 ## 1. File
 
 | File | Dipakai | Catatan |
 |---|---|---|
-| `docker-compose.yml` (root) | Mosquitto + cloudflared | Tidak ada `ports:`; `1883`/`9001` hanya di `smartbox_net` |
+| `docker-compose.yml` (root) | Mosquitto (+ optional cloudflared profile) | `1883` internal only; `9001` bind `127.0.0.1:9001` saja untuk host cloudflared |
 | `mosquitto/mosquitto.conf` | Mosquitto | Dua listener, `allow_anonymous false`, ACL, password file |
 | `mosquitto/acl.example` | Sumber `acl` runtime | Termasuk pengecualian `commands/sync/request` |
 | `mosquitto/passwords.example` | Dokumentasi | Bukan password file asli |
@@ -21,24 +21,24 @@ cp .env.example .env
 # Isi di .env:
 #   MQTT_PASSWORD=<backend password>
 #   MQTT_DEVICE_PASSWORD=<spb-001 password>
-#   TUNNEL_TOKEN=<remote-managed tunnel token KHUSUS MQTT>
 # Jangan kirim nilai-nilai ini ke chat atau commit ke git.
 
 pnpm mosquitto:passwords
 docker compose up -d mosquitto
-docker compose --profile tunnel up -d cloudflared
 ```
 
-Gunakan **tunnel Cloudflare khusus MQTT** (bukan tunnel homelab yang dipakai bersama hostname lain). Alasannya: connector cloudflared untuk route ini harus berjalan di Docker network yang sama agar bisa resolve `http://mosquitto:9001`, dan token tunnel tidak boleh dipakai bersama connector lain yang tidak mengerti route MQTT. Connector ganda pada tunnel yang sama dapat menyebabkan 502 intermiten.
+Mode default (homelab ini): gunakan **tunnel Cloudflare existing** yang sudah berjalan sebagai service `cloudflared` di host. Docker Compose **tidak** menjalankan cloudflared.
 
-Cloudflare dashboard (tunnel MQTT khusus):
+Cloudflare dashboard (tunnel existing):
 
 - Public hostname: `mqtt.wahidaziz.space`
-- Service: `HTTP` → `mosquitto:9001` (URL lengkap: `http://mosquitto:9001`)
+- Service: `HTTP` → `127.0.0.1:9001` (URL lengkap: `http://127.0.0.1:9001`)
 - Path: kosong (`/`)
 - Jangan aktifkan Cloudflare Access/login di hostname ini.
 
-Pastikan route MQTT lama di tunnel homelab existing dihapus/dinonaktifkan setelah DNS/route tunnel baru aktif.
+Kenapa `127.0.0.1:9001` (bukan `mosquitto:9001`): connector host tidak berada di Docker network `smartbox_net`, jadi nama container `mosquitto` tidak bisa di-resolve dari host. Port `9001` dipublish hanya ke loopback host (`127.0.0.1:9001:9001`) agar tidak terekspos ke LAN/internet; port `1883` tetap tidak dipublish.
+
+> Risiko mode tunnel bersama: pastikan **hanya satu connector aktif** untuk tunnel tersebut. Connector duplikat (host + container/mesin lain dengan token sama) bisa membuat WSS intermiten 502 karena request bisa diarahkan ke connector yang tidak punya akses ke `127.0.0.1:9001`. Jika isolasi penuh dibutuhkan, baru pertimbangkan tunnel/token khusus MQTT.
 
 ## 3. Verifikasi internal
 

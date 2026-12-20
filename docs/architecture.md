@@ -30,22 +30,22 @@
 Internet / ESP32 (WSS :443)
         |
         v
-Cloudflare Edge --(remote-managed MQTT tunnel)--> cloudflared (profile tunnel)
-        |                                             |
-        v                                             v
-   mqtt.wahidaziz.space                       smartbox_net (bridge)
-                                                      |
-                                                      v
-                                          mosquitto:9001 websockets
-                                          mosquitto:1883 TCP internal
-                                                      ^
-                                                      |
-                                            worker/API internal (Phase 3)
+Cloudflare Edge --(remote-managed tunnel existing)--> cloudflared (host service)
+        |                                                     |
+        v                                                     v
+   mqtt.wahidaziz.space                             127.0.0.1:9001 (loopback only)
+                                                              |
+                                                              v
+                                                    mosquitto:9001 websockets
+                                                    mosquitto:1883 TCP internal
+                                                              ^
+                                                              |
+                                                    worker/API internal (Phase 3)
 ```
 
-- Tidak ada `ports:` di Compose. `1883` dan `9001` tidak dipublikasikan ke host/router.
-- Gunakan **tunnel Cloudflare khusus MQTT** (jangan tunnel homelab bersama). Connector cloudflared untuk route MQTT harus berada di `smartbox_net` agar bisa resolve `mosquitto:9001`.
-- Hanya `cloudflared` yang keluar ke internet; ia menjangkau `mosquitto:9001` melalui `smartbox_net`.
+- `1883` tidak dipublikasikan. `9001` di-bind hanya ke `127.0.0.1` (bukan `0.0.0.0`) agar host `cloudflared` bisa menjangkau WebSocket Mosquitto tanpa mengekspos port ke LAN/internet.
+- Default homelab memakai **tunnel Cloudflare existing** dengan connector `cloudflared` di host. Route publik: `mqtt.wahidaziz.space` -> `http://127.0.0.1:9001`, path `/`.
+- Risiko mode tunnel bersama: jangan ada connector duplikat/asing pada tunnel yang sama; connector ganda bisa menyebabkan 502 intermiten. Pastikan hanya connector tepercaya yang aktif.
 - `allow_anonymous false`, password unik per principal, dan ACL per device wajib.
 - `commands/sync/request` adalah pengecualian device → backend pada prefix `commands/#`.
 - Persistence dimatikan agar tidak ada command stale/retained setelah restart.

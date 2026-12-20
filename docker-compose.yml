@@ -1,11 +1,11 @@
 name: smart-package-box
 
 # Phase 1 transport only. No API/worker/dashboard/firmware services yet.
-# No ports are published to the host or internet: 1883 and 9001 stay inside
-# smartbox_net. cloudflared reaches mosquitto:9001 over that network and is
-# enabled with: docker compose --profile tunnel up -d cloudflared
-# Use a DEDICATED MQTT tunnel token (not a shared homelab tunnel) to avoid
-# duplicate-connector routing/502 and to keep blast radius isolated.
+# 1883 (TCP MQTT internal) is NOT published. 9001 (WebSocket) is bound to
+# loopback only so the existing host cloudflared service can reach it without
+# exposing MQTT to LAN/internet. Cloudflare Tunnel provides the only public path.
+# Optional: docker cloudflared profile is kept for isolated deployments, but the
+# default for this homelab uses the existing tunnel connector on the host.
 
 services:
   mosquitto:
@@ -14,6 +14,8 @@ services:
     restart: unless-stopped
     networks:
       - smartbox_net
+    ports:
+      - "127.0.0.1:9001:9001"
     environment:
       MQTT_PASSWORD: ${MQTT_PASSWORD:-}
       MQTT_HEALTH_USER: ${MQTT_HEALTH_USER:-smartbox-backend}

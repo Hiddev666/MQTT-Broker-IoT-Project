@@ -1,0 +1,80 @@
+﻿#include "lock_controller.h"
+#include "diagnostics.h"
+
+static inline int relayLockLevel() {
+#if SMARTBOX_RELAY_ACTIVE_LOW
+  return HIGH; // inactive/high keeps relay off on active-low boards
+#else
+  return LOW;
+#endif
+}
+static inline int relayUnlockLevel() {
+#if SMARTBOX_RELAY_ACTIVE_LOW
+  return LOW;
+#else
+  return HIGH;
+#endif
+}
+
+void LockController::applyHardwareLock() {
+  digitalWrite(SMARTBOX_PIN_RELAY, relayLockLevel());
+  energized_ = false;
+}
+
+void LockController::applyHardwareUnlock() {
+  // Safety gate: Phase 2 does not energize solenoid in transactional flow.
+#if !(SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW && SMARTBOX_Q15_RISK_ACCEPTED)
+  Diagnostics::warn("lock", "unlock blocked by safety gate (Phase2/mock only)");
+  applyHardwareLock();
+  actuatorState_ = ActuatorCommandState::LOCK_COMMAND_APPLIED;
+  inferredDoorState_ = ActuatorInferredDoorState::INFERRED_CLOSED;
+  return;
+#else
+  digitalWrite(SMARTBOX_PIN_RELAY, relayUnlockLevel());
+  energized_ = true;
+  energizedSinceMs_ = millis();
+#endif
+}
+
+void LockController::beginSafe() {
+  pinMode(SMARTBOX_PIN_RELAY, OUTPUT);
+  applyHardwareLock(); // safe default before anything else
+  actuatorState_ = ActuatorCommandState::LOCK_COMMAND_APPLIED;
+  inferredDoorState_ = ActuatorInferredDoorState::INFERRED_CLOSED; // inferred only, never physical proof
+  lastChangeMs_ = millis();
+  Diagnostics::info("lock", "boot-safe lock applied (relay default locked)");
+}
+
+void LockController::lock(const char* reason) {
+  applyHardwareLock();
+  actuatorState_ = ActuatorCommandState::LOCK_COMMAND_APPLIED;
+  inferredDoorState_ = ActuatorInferredDoorState::INFERRED_CLOSED; // Q15=C inference only
+  lastChangeMs_ = millis();
+  Diagnostics::info("lock", reason ? reason : "lock applied");
+}
+
+bool LockController::unlock(const char* reason) {
+  // Extra guard: never unlock unless explicitly enabled for gated physical tests.
+  if (!(SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW && SMARTBOX_Q15_RISK_ACCEPTED)) {
+    Diagnostics::warn("lock", "unlock request ignored; safety gate active");
+    lock("safety_gate_forced_lock");
+    return false;
+  }
+  applyHardwareUnlock();
+  if (energized_) {
+    actuatorState_ = ActuatorCommandState::UNLOCK_COMMAND_APPLIED;
+    inferredDoorState_ = ActuatorInferredDoorState::INFERRED_OPEN; // Q15=C inference only
+    lastChangeMs_ = millis();
+    Diagnostics::info("lock", reason ? reason : "unlock applied (gated)");
+    return true;
+  }
+  return false;
+}
+
+void LockController::tick(uint32_t nowMs) {
+  // Fail-safe: never keep solenoid energized beyond max duty window.
+  if (energized_ && (nowMs - energizedSinceMs_ > SMARTBOX_SOLENOID_MAX_ENERGIZED_MS)) {
+    Diagnostics::warn("lock", "max energize window exceeded; forcing lock");
+    lock("duty_cycle_timeout");
+  }
+}

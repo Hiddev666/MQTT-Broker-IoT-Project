@@ -1,0 +1,13 @@
+﻿# Arduino libraries (pin versions during hardware spike)
+# Install via Arduino Library Manager / Arduino CLI.
+
+esp32 Arduino core (board package) >= 3.0.0
+PubSubClient >= 2.8.0
+ArduinoJson >= 7.0.0
+HX711 >= 0.7.5
+LiquidCrystal_I2C >= 1.1.4
+
+# Notes
+# - MQTT over WSS uses the local WebSocketMqttClient wrapper in src/ (TLS via WiFiClientSecure).
+# - A real-device spike is required to confirm WSS+TLS+MQTT stability on target network.
+# - If this stack fails on-device, create a new ADR before changing transport/security assumptions.

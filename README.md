@@ -1,6 +1,6 @@
-# Smart Package Box
+﻿# Smart Package Box
 
-> Status: **Phase 0 selesai; Phase 1 siap deploy** 20 Desember 2026. Konfigurasi Mosquitto/ACL dan uji internal (termasuk WSS internal) lolos. Gate WSS publik `mqtt.wahidaziz.space:443/` memakai tunnel Cloudflare existing (host cloudflared) dan menunggu route `mqtt.wahidaziz.space -> http://127.0.0.1:9001` diverifikasi stabil (tanpa connector duplikat/502). Firmware, API, worker, dan dashboard belum dibuat.
+> Status: **Phase 0 selesai; Phase 1 siap deploy; Phase 2 foundation firmware ditambahkan** (20 Desember 2026). Konfigurasi Mosquitto/ACL dan uji internal (termasuk WSS internal) lolos. Gate WSS publik `mqtt.wahidaziz.space:443/` masih menunggu route tunnel existing stabil. Kode foundation firmware ESP32 (Arduino) sudah ada, namun validasi build/flash, WSS on-device, dan gate fisik masih pending. API, worker, dan dashboard belum dibuat.
 
 Sistem kotak paket pintar berbasis ESP32 WROOM-32 (Arduino framework) dengan akses OTP, timbangan 20 kg, MQTT melalui WebSocket aman (WSS) via Cloudflare Tunnel, backend TypeScript/ESM, dashboard owner, dan notifikasi WhatsApp. PRD tetap berada di [`docs/PRD.md`](docs/PRD.md) sebagai *single source of truth*.
 
@@ -22,22 +22,22 @@ Sistem kotak paket pintar berbasis ESP32 WROOM-32 (Arduino framework) dengan aks
 
 ```text
 apps/
-  api/                    # Phase 3 — REST API owner
-  web/                    # Phase 5 — dashboard owner
-  mqtt-worker/            # Phase 3 — MQTT event/command worker
-  notification-worker/    # Phase 6 — Baileys outbox worker
+  api/                    # Phase 3 â€” REST API owner
+  web/                    # Phase 5 â€” dashboard owner
+  mqtt-worker/            # Phase 3 â€” MQTT event/command worker
+  notification-worker/    # Phase 6 â€” Baileys outbox worker
 packages/
-  contracts/              # Phase 0 — enum, topic, Zod schema, DTO, redaction (siap dipakai)
+  contracts/              # Phase 0 â€” enum, topic, Zod schema, DTO, redaction (siap dipakai)
 prisma/                   # Phase 3
-docker-compose.yml        # Phase 1 — Mosquitto + cloudflared (profil tunnel)
+docker-compose.yml        # Phase 1 â€” Mosquitto + cloudflared (profil tunnel)
 infra/
-  mosquitto/              # Phase 1 — mosquitto.conf, acl.example, passwords.example
-  cloudflared/            # Phase 1 — config.example.yml (referensi classic tunnel)
-firmware/esp32/           # Phase 2 — Arduino ESP32 WROOM-32, build system sendiri
+  mosquitto/              # Phase 1 â€” mosquitto.conf, acl.example, passwords.example
+  cloudflared/            # Phase 1 â€” config.example.yml (referensi classic tunnel)
+firmware/esp32/           # Phase 2 â€” Arduino ESP32 WROOM-32, build system sendiri
 docs/
   PRD.md
   architecture.md
-  planning/               # Rencana Phase 0–7, ADR, matriks test, waiver Q15=C
+  planning/               # Rencana Phase 0â€“7, ADR, matriks test, waiver Q15=C
 ```
 
 Direktori fase mendatang sengaja belum berisi kode aplikasi. Yang sudah diimplementasikan: `@smartbox/contracts` (Phase 0) dan konfigurasi broker/tunnel (Phase 1).
@@ -118,7 +118,7 @@ Semua nilai sensitif di `.env.example` memakai `CHANGE_ME`. Salin ke `.env` loka
 
 ## 6. Status keputusan owner
 
-- Q1–Q15 sudah dijawab dan tercatat di [`docs/planning/open-questions.md`](docs/planning/open-questions.md).
+- Q1â€“Q15 sudah dijawab dan tercatat di [`docs/planning/open-questions.md`](docs/planning/open-questions.md).
 - Q14: nomor WhatsApp kurir diinput owner di form Create OTP (opsional, E.164); fallback OTP tetap dashboard.
 - Q15=C: solenoid dipakai sebagai indikator, bukan `DoorState`. `CompletionSource.SOLENOID_INFERRED` hanya aktif setelah waiver.
 - Waiver Q15=C sudah ditandatangani 20 Desember 2026: [`docs/planning/04-risk-acceptance-door-state.md`](docs/planning/04-risk-acceptance-door-state.md). AC-03/AC-05/AC-09 tetap **waived dengan risiko**, bukan lolos penuh.
@@ -129,3 +129,4 @@ Semua nilai sensitif di `.env.example` memakai `CHANGE_ME`. Salin ke `.env` loka
 ## 7. Catatan implementasi
 
 Phase 1 hanya menambah Docker Compose, konfigurasi Mosquitto/ACL, dan contoh konfigurasi cloudflared. Phase 1 belum membuat schema Prisma, source API/worker/dashboard, firmware, file `.env` nyata, atau kredensial asli di repo. Perubahan kontrak setelah ini wajib melalui ADR baru dan migrasi yang terdokumentasi.
+

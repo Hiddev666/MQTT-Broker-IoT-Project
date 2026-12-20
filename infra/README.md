@@ -1,6 +1,6 @@
 # Infra — Phase 1 Broker & Tunnel
 
-> Status: konfigurasi siap deploy. Gate WSS eksternal baru lolos setelah `TUNNEL_TOKEN` dan route Cloudflare tersedia.
+> Status: konfigurasi siap deploy. Gate WSS eksternal baru lolos setelah tunnel MQTT khusus aktif (`TUNNEL_TOKEN`) dan route Cloudflare diverifikasi.
 
 ## 1. File
 
@@ -21,7 +21,7 @@ cp .env.example .env
 # Isi di .env:
 #   MQTT_PASSWORD=<backend password>
 #   MQTT_DEVICE_PASSWORD=<spb-001 password>
-#   TUNNEL_TOKEN=<remote-managed tunnel token>
+#   TUNNEL_TOKEN=<remote-managed tunnel token KHUSUS MQTT>
 # Jangan kirim nilai-nilai ini ke chat atau commit ke git.
 
 pnpm mosquitto:passwords
@@ -29,7 +29,16 @@ docker compose up -d mosquitto
 docker compose --profile tunnel up -d cloudflared
 ```
 
-Cloudflare dashboard harus mengarahkan public hostname `mqtt.wahidaziz.space` ke service `http://mosquitto:9001` pada tunnel yang sama. Path WebSocket default `/`; jangan menambah `/mqtt`.
+Gunakan **tunnel Cloudflare khusus MQTT** (bukan tunnel homelab yang dipakai bersama hostname lain). Alasannya: connector cloudflared untuk route ini harus berjalan di Docker network yang sama agar bisa resolve `http://mosquitto:9001`, dan token tunnel tidak boleh dipakai bersama connector lain yang tidak mengerti route MQTT. Connector ganda pada tunnel yang sama dapat menyebabkan 502 intermiten.
+
+Cloudflare dashboard (tunnel MQTT khusus):
+
+- Public hostname: `mqtt.wahidaziz.space`
+- Service: `HTTP` → `mosquitto:9001` (URL lengkap: `http://mosquitto:9001`)
+- Path: kosong (`/`)
+- Jangan aktifkan Cloudflare Access/login di hostname ini.
+
+Pastikan route MQTT lama di tunnel homelab existing dihapus/dinonaktifkan setelah DNS/route tunnel baru aktif.
 
 ## 3. Verifikasi internal
 
@@ -107,4 +116,7 @@ Payload contoh di atas hanya probe dan tidak mengandung OTP/secret. Jangan kirim
 - [ ] ACL `spb-001` tidak bisa menulis/ membaca topik `spb-002`.
 - [ ] Command tidak pernah dipublish dengan retain.
 - [ ] Log broker tidak mengandung payload OTP.
+- [ ] Tunnel MQTT khusus aktif dan **hanya** connector yang dipercaya yang terhubung (tidak ada connector duplikat/asing).
+- [ ] Route MQTT lama di tunnel homelab existing sudah dihapus/dinonaktifkan.
+- [ ] Tidak ada Cloudflare Access/login pada `mqtt.wahidaziz.space`.
 - [ ] `Q15_RISK_ACCEPTED` tidak mengubah perilaku broker; solenoid tetap tidak aktif sampai Phase 4.

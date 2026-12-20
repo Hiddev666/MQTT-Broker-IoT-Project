@@ -30,20 +30,21 @@
 Internet / ESP32 (WSS :443)
         |
         v
-Cloudflare Edge --(remote-managed tunnel)--> cloudflared
-        |                                      |
-        v                                      v
-   mqtt.wahidaziz.space                smartbox_net (bridge)
-                                               |
-                                               v
-                                   mosquitto:9001 websockets
-                                   mosquitto:1883 TCP internal
-                                               ^
-                                               |
-                                     worker/API internal (Phase 3)
+Cloudflare Edge --(remote-managed MQTT tunnel)--> cloudflared (profile tunnel)
+        |                                             |
+        v                                             v
+   mqtt.wahidaziz.space                       smartbox_net (bridge)
+                                                      |
+                                                      v
+                                          mosquitto:9001 websockets
+                                          mosquitto:1883 TCP internal
+                                                      ^
+                                                      |
+                                            worker/API internal (Phase 3)
 ```
 
 - Tidak ada `ports:` di Compose. `1883` dan `9001` tidak dipublikasikan ke host/router.
+- Gunakan **tunnel Cloudflare khusus MQTT** (jangan tunnel homelab bersama). Connector cloudflared untuk route MQTT harus berada di `smartbox_net` agar bisa resolve `mosquitto:9001`.
 - Hanya `cloudflared` yang keluar ke internet; ia menjangkau `mosquitto:9001` melalui `smartbox_net`.
 - `allow_anonymous false`, password unik per principal, dan ACL per device wajib.
 - `commands/sync/request` adalah pengecualian device → backend pada prefix `commands/#`.

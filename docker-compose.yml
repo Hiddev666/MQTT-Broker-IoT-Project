@@ -4,6 +4,8 @@ name: smart-package-box
 # No ports are published to the host or internet: 1883 and 9001 stay inside
 # smartbox_net. cloudflared reaches mosquitto:9001 over that network and is
 # enabled with: docker compose --profile tunnel up -d cloudflared
+# Use a DEDICATED MQTT tunnel token (not a shared homelab tunnel) to avoid
+# duplicate-connector routing/502 and to keep blast radius isolated.
 
 services:
   mosquitto:

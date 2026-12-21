@@ -5,7 +5,7 @@
 | Fokus | Prisma, auth owner, device registry, OTP, MQTT worker, idempotent handlers |
 | Gate masuk | Phase 0 kontrak; Phase 1 broker; Phase 2 firmware connect/subscribe |
 | Gate keluar | OTP dashboard → device → backend → device lolos dengan **mock actuator** |
-| Status | **Rencana — belum diimplementasi** |
+| Status | **Diimplementasikan 2026-12-21 (kode + automated tests lokal); runtime Docker/WSS fisik masih pending** |
 | Requirement | PRD §11, §15, §16, §17, §20, §25.1/25.2/25.3, AC-01/02/07/08, NFR-03/05/06/09/10/11; ADR-007, 016, 017 |
 
 ---

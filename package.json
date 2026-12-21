@@ -2,23 +2,33 @@
   "name": "smart-package-box",
   "version": "1.0.0",
   "private": true,
-  "description": "Smart Package Box monorepo - Phase 0 repository and contracts",
+  "description": "Smart Package Box monorepo - contracts, broker, firmware, backend, and workers",
   "type": "module",
   "license": "UNLICENSED",
   "packageManager": "pnpm@12.30.1",
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19"
   },
   "scripts": {
     "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "tsc -p tsconfig.seed.json --noEmit && pnpm -r typecheck",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "verify": "pnpm build && pnpm typecheck && pnpm test",
-    "mosquitto:passwords": "bash scripts/mosquitto-passwords.sh"
+    "mosquitto:passwords": "bash scripts/mosquitto-passwords.sh",
+    "prisma:generate": "prisma generate --schema prisma/schema.prisma",
+    "prisma:validate": "prisma validate --schema prisma/schema.prisma",
+    "prisma:migrate:deploy": "prisma migrate deploy --schema prisma/schema.prisma",
+    "prisma:seed": "tsx prisma/seed.ts",
+    "dev:api": "pnpm --filter @smartbox/api exec tsx src/server.ts",
+    "dev:worker": "pnpm --filter @smartbox/mqtt-worker exec tsx src/main.ts"
   },
   "devDependencies": {
+    "@prisma/client": "6.19.1",
     "@types/node": "26.6.12",
+    "bcryptjs": "3.0.3",
+    "prisma": "6.19.1",
+    "tsx": "4.20.6",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }

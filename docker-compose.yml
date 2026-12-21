@@ -1,11 +1,10 @@
 name: smart-package-box
 
-# Phase 1 transport only. No API/worker/dashboard/firmware services yet.
+# Phase 1 transport + Phase 3 backend/database.
 # 1883 (TCP MQTT internal) is NOT published. 9001 (WebSocket) is bound to
 # loopback only so the existing host cloudflared service can reach it without
 # exposing MQTT to LAN/internet. Cloudflare Tunnel provides the only public path.
-# Optional: docker cloudflared profile is kept for isolated deployments, but the
-# default for this homelab uses the existing tunnel connector on the host.
+# API is also loopback-only; put it behind the existing tunnel connector.
 
 services:
   mosquitto:
@@ -36,6 +35,149 @@ services:
       retries: 5
       start_period: 15s
 
+  postgres:
+    image: postgres:16.10-alpine
+    container_name: smartbox-postgres
+    restart: unless-stopped
+    networks:
+      - smartbox_net
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-smartbox}
+      POSTGRES_USER: ${POSTGRES_USER:-smartbox}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" >/dev/null 2>&1 || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: smartbox-api:phase3
+    container_name: smartbox-api
+    restart: unless-stopped
+    networks:
+      - smartbox_net
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 3000
+      DATABASE_URL: ${DATABASE_URL:-postgresql://smartbox:CHANGE_ME@postgres:5432/smartbox}
+      SESSION_SECRET: ${SESSION_SECRET:-CHANGE_ME_LONG_RANDOM_SECRET}
+      OTP_HMAC_SECRET: ${OTP_HMAC_SECRET:-CHANGE_ME_LONG_RANDOM_SECRET}
+      OTP_CIPHER_KEY: ${OTP_CIPHER_KEY:-CHANGE_ME_LONG_RANDOM_SECRET}
+      OWNER_EMAIL: ${OWNER_EMAIL:-owner@smartbox.local}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:-CHANGE_ME}
+      DEVICE_CODE: ${DEVICE_CODE:-spb-001}
+      OWNER_WHATSAPP_NUMBER: ${OWNER_WHATSAPP_NUMBER:-628xxxxxxxxxx}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-300}
+      OTP_MAX_ATTEMPTS: ${OTP_MAX_ATTEMPTS:-5}
+      OTP_LOCKOUT_SECONDS: ${OTP_LOCKOUT_SECONDS:-60}
+      UNLOCK_WINDOW_SEC: ${UNLOCK_WINDOW_SEC:-20}
+      MIN_PACKAGE_WEIGHT_G: ${MIN_PACKAGE_WEIGHT_G:-20}
+      SCALE_CAPACITY_G: ${SCALE_CAPACITY_G:-20000}
+      HX711_CALIBRATION_FACTOR: ${HX711_CALIBRATION_FACTOR:-101.785}
+      Q15_RISK_ACCEPTED: ${Q15_RISK_ACCEPTED:-false}
+      DOOR_STATE_SOURCE: SOLENOID_INFERRED
+      COURIER_OTP_ENABLED: ${COURIER_OTP_ENABLED:-true}
+      CALIBRATION_VIA_DASHBOARD: ${CALIBRATION_VIA_DASHBOARD:-true}
+      FLYBACK_INSTALLED: ${FLYBACK_INSTALLED:-false}
+      MQTT_URL: mqtt://mosquitto:1883
+      MQTT_USERNAME: ${MQTT_USERNAME:-smartbox-backend}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-CHANGE_ME}
+      MQTT_CLIENT_ID: ${MQTT_CLIENT_ID:-smartbox-api-health}
+      BROKER_CHECK_TIMEOUT_MS: ${BROKER_CHECK_TIMEOUT_MS:-2500}
+      OUTBOX_RETRY_BASE_MS: ${OUTBOX_RETRY_BASE_MS:-1000}
+      OUTBOX_MAX_ATTEMPTS: ${OUTBOX_MAX_ATTEMPTS:-5}
+    command:
+      - sh
+      - -c
+      - >-
+        pnpm prisma:migrate:deploy &&
+        pnpm prisma:seed &&
+        exec pnpm --filter @smartbox/api exec node dist/server.js
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          node -e "fetch('http://127.0.0.1:3000/healthz')
+          .then((r) => process.exit(r.ok ? 0 : 1))
+          .catch(() => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  mqtt-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: smartbox-api:phase3
+    container_name: smartbox-mqtt-worker
+    restart: unless-stopped
+    networks:
+      - smartbox_net
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://smartbox:CHANGE_ME@postgres:5432/smartbox}
+      SESSION_SECRET: ${SESSION_SECRET:-CHANGE_ME_LONG_RANDOM_SECRET}
+      OTP_HMAC_SECRET: ${OTP_HMAC_SECRET:-CHANGE_ME_LONG_RANDOM_SECRET}
+      OTP_CIPHER_KEY: ${OTP_CIPHER_KEY:-CHANGE_ME_LONG_RANDOM_SECRET}
+      OWNER_WHATSAPP_NUMBER: ${OWNER_WHATSAPP_NUMBER:-628xxxxxxxxxx}
+      OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-300}
+      OTP_MAX_ATTEMPTS: ${OTP_MAX_ATTEMPTS:-5}
+      OTP_LOCKOUT_SECONDS: ${OTP_LOCKOUT_SECONDS:-60}
+      UNLOCK_WINDOW_SEC: ${UNLOCK_WINDOW_SEC:-20}
+      MIN_PACKAGE_WEIGHT_G: ${MIN_PACKAGE_WEIGHT_G:-20}
+      SCALE_CAPACITY_G: ${SCALE_CAPACITY_G:-20000}
+      HX711_CALIBRATION_FACTOR: ${HX711_CALIBRATION_FACTOR:-101.785}
+      Q15_RISK_ACCEPTED: ${Q15_RISK_ACCEPTED:-false}
+      DOOR_STATE_SOURCE: SOLENOID_INFERRED
+      COURIER_OTP_ENABLED: ${COURIER_OTP_ENABLED:-true}
+      CALIBRATION_VIA_DASHBOARD: ${CALIBRATION_VIA_DASHBOARD:-true}
+      FLYBACK_INSTALLED: ${FLYBACK_INSTALLED:-false}
+      MQTT_URL: mqtt://mosquitto:1883
+      MQTT_USERNAME: ${MQTT_USERNAME:-smartbox-backend}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-CHANGE_ME}
+      MQTT_CLIENT_ID: ${MQTT_CLIENT_ID:-smartbox-api-health}
+      WORKER_CLIENT_ID: ${WORKER_CLIENT_ID:-smartbox-worker}
+      OUTBOX_POLL_MS: ${OUTBOX_POLL_MS:-5000}
+      OUTBOX_BATCH_SIZE: ${OUTBOX_BATCH_SIZE:-20}
+      OUTBOX_RETRY_BASE_MS: ${OUTBOX_RETRY_BASE_MS:-1000}
+      OUTBOX_MAX_ATTEMPTS: ${OUTBOX_MAX_ATTEMPTS:-5}
+      FINISH_RESULT_TTL_SECONDS: ${FINISH_RESULT_TTL_SECONDS:-30}
+    command:
+      - pnpm
+      - --filter
+      - "@smartbox/mqtt-worker"
+      - exec
+      - node
+      - dist/main.js
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
   cloudflared:
     profiles:
       - tunnel
@@ -53,6 +195,8 @@ services:
     depends_on:
       mosquitto:
         condition: service_healthy
+      api:
+        condition: service_healthy
 
 networks:
   smartbox_net:
@@ -61,3 +205,4 @@ networks:
 volumes:
   mosquitto_data:
   mosquitto_log:
+  postgres_data:

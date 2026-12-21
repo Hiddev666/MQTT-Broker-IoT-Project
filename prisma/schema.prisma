@@ -1,0 +1,302 @@
+// Smart Package Box - Phase 3 database schema.
+// Source of truth: docs/planning/02-contracts-invariants.md and docs/PRD.md.
+// Secrets, plaintext OTP values, raw MQTT payloads, and WhatsApp sessions are
+// never stored here.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DoorState {
+  OPEN
+  CLOSED
+  UNKNOWN
+}
+
+enum ActuatorInferredDoorState {
+  INFERRED_OPEN
+  INFERRED_CLOSED
+  UNKNOWN
+}
+
+enum ScaleState {
+  READY
+  UNSTABLE
+  FAULT
+  OVERLOAD
+  UNKNOWN
+}
+
+enum ActuatorCommandState {
+  UNLOCK_COMMAND_APPLIED
+  LOCK_COMMAND_APPLIED
+  UNKNOWN
+  FAULT
+}
+
+enum DeviceState {
+  BOOT_SAFE
+  CONNECTING
+  IDLE_LOCKED
+  OFFLINE_LOCKED
+  OTP_INPUT
+  OTP_VERIFYING
+  UNLOCKING
+  WAITING_DOOR_OPEN
+  PACKAGE_LOADING
+  FINISH_CHECK
+  WAITING_DOOR_CLOSE
+  LOCKING
+  COMPLETED
+  RECOVERY_REQUIRED
+  MAINTENANCE
+}
+
+enum DeliveryStatus {
+  OTP_ISSUED
+  ACCESS_GRANTED
+  DOOR_OPEN
+  FINISH_REQUESTED
+  WAITING_DOOR_CLOSE
+  LOCKING
+  COMPLETED
+  EXPIRED
+  CANCELLED
+  LOCKED_OUT
+  ACCESS_TIMEOUT
+  LOCK_FAILED
+  FAILED
+}
+
+enum CompletionSource {
+  DEVICE_EVENT
+  MANUAL_ADMIN
+  SOLENOID_INFERRED
+}
+
+enum NotificationPurpose {
+  OTP_COURIER
+  DELIVERY_RECEIVED
+}
+
+enum NotificationStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  RETRY
+}
+
+enum CommandType {
+  ACCESS_GRANT
+  ACCESS_REJECT
+  DELIVERY_FINISH_RESULT
+  SYNC_RESPONSE
+  MAINTENANCE_CALIBRATION
+}
+
+enum CommandStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  EXPIRED
+}
+
+enum AuditAction {
+  LOGIN
+  LOGOUT
+  OTP_CREATED
+  OTP_VERIFIED
+  DELIVERY_CANCELLED
+  CALIBRATION_TARE
+  CALIBRATION_FACTOR
+  MANUAL_COMPLETE
+  WA_PAIRING
+  NOTIFICATION_RETRY
+}
+
+enum BaileysStatus {
+  CONNECTED
+  DISCONNECTED
+  PAIRING_REQUIRED
+  RECONNECTING
+}
+
+model User {
+  id           String      @id @default(uuid()) @db.Uuid
+  email        String      @unique @db.VarChar(255)
+  passwordHash String      @db.VarChar(255)
+  role         String      @default("OWNER") @db.VarChar(32)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  sessions     Session[]
+  auditLogs    AuditLog[]
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  tokenHash String   @unique @db.VarChar(64)
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Device {
+  id                            String                    @id @default(uuid()) @db.Uuid
+  deviceCode                    String                    @unique @db.VarChar(64)
+  active                        Boolean                   @default(true)
+  connection                    String                    @default("offline") @db.VarChar(16)
+  deviceState                   DeviceState               @default(IDLE_LOCKED)
+  doorState                     DoorState                 @default(UNKNOWN)
+  actuatorInferredDoorState     ActuatorInferredDoorState @default(UNKNOWN)
+  lockActuatorState             ActuatorCommandState      @default(UNKNOWN)
+  scaleState                    ScaleState                @default(UNKNOWN)
+  lockVerified                  Boolean                   @default(false)
+  calibrationFactor             Float                     @default(101.785)
+  firmwareVersion               String?                   @db.VarChar(64)
+  lastHealthAt                  DateTime?
+  version                       Int                       @default(0)
+  createdAt                     DateTime                  @default(now())
+  updatedAt                     DateTime                  @updatedAt
+  deliveries                    Delivery[]
+  events                        DeviceEvent[]
+  commands                      CommandOutbox[]
+  auditLogs                     AuditLog[]
+}
+
+model Delivery {
+  id                                   String                      @id @default(uuid()) @db.Uuid
+  deviceId                             String                      @db.Uuid
+  device                               Device                      @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  status                               DeliveryStatus              @default(OTP_ISSUED)
+  doorState                            DoorState                   @default(UNKNOWN)
+  actuatorInferredDoorState            ActuatorInferredDoorState   @default(UNKNOWN)
+  actuatorInferredDoorStateAtCompletion ActuatorInferredDoorState?
+  scaleState                           ScaleState                  @default(UNKNOWN)
+  lockVerified                         Boolean                     @default(false)
+  completionSource                     CompletionSource?
+  courierWhatsappNumber                String?                     @db.VarChar(20)
+  otpHash                              String                      @db.VarChar(64)
+  otpAttemptCount                      Int                         @default(0)
+  otpExpiresAt                         DateTime
+  otpUsedAt                            DateTime?
+  otpLockedUntil                       DateTime?
+  accessGrantedAt                      DateTime?
+  weightGrams                          Int?
+  finalWeightGrams                     Int?
+  createdAt                            DateTime                    @default(now())
+  updatedAt                            DateTime                    @updatedAt
+  version                              Int                         @default(0)
+  notifications                        Notification[]
+  events                               DeviceEvent[]
+  commands                             CommandOutbox[]
+  auditLogs                            AuditLog[]
+
+  @@index([deviceId, status])
+  @@index([createdAt])
+  @@index([otpExpiresAt])
+}
+
+model DeviceEvent {
+  id              String    @id @default(uuid()) @db.Uuid
+  messageId       String    @unique @db.VarChar(64)
+  deviceId        String    @db.Uuid
+  device          Device    @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  deliveryId      String?   @db.Uuid
+  delivery        Delivery? @relation(fields: [deliveryId], references: [id], onDelete: SetNull)
+  topic           String    @db.VarChar(255)
+  type            String    @db.VarChar(80)
+  requestId       String?   @db.VarChar(64)
+  schemaVersion   Int
+  receivedAt      DateTime  @default(now())
+  payloadSanitized Json
+
+  @@unique([requestId, type])
+  @@index([deviceId, receivedAt])
+  @@index([deliveryId])
+}
+
+model Notification {
+  id              String              @id @default(uuid()) @db.Uuid
+  deliveryId      String              @db.Uuid
+  delivery        Delivery            @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  purpose         NotificationPurpose
+  status          NotificationStatus  @default(PENDING)
+  recipient       String?             @db.VarChar(20)
+  recipientMasked String              @db.VarChar(40)
+  ciphertext      String?             @db.VarChar(2048)
+  iv              String?             @db.VarChar(128)
+  authTag         String?             @db.VarChar(128)
+  payloadExpiresAt DateTime?
+  retryCount      Int                 @default(0)
+  lastError       String?             @db.VarChar(300)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  sentAt          DateTime?
+
+  @@unique([deliveryId, purpose])
+  @@index([status, createdAt])
+}
+
+model CommandOutbox {
+  id           String        @id @default(uuid()) @db.Uuid
+  commandId    String        @unique @db.VarChar(64)
+  deviceId     String        @db.Uuid
+  device       Device        @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  deliveryId   String?       @db.Uuid
+  delivery     Delivery?     @relation(fields: [deliveryId], references: [id], onDelete: SetNull)
+  requestId    String?       @db.VarChar(64)
+  type         CommandType
+  topic        String        @db.VarChar(255)
+  qos          Int           @default(1)
+  retained     Boolean       @default(false)
+  payload      Json
+  status       CommandStatus @default(PENDING)
+  attempts     Int           @default(0)
+  expiresAt    DateTime
+  publishedAt  DateTime?
+  lastError    String?       @db.VarChar(300)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([status, createdAt])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id           String      @id @default(uuid()) @db.Uuid
+  action       AuditAction
+  actorUserId  String?     @db.Uuid
+  actor        User?       @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  deliveryId   String?     @db.Uuid
+  delivery     Delivery?   @relation(fields: [deliveryId], references: [id], onDelete: SetNull)
+  deviceId     String?     @db.Uuid
+  device       Device?     @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  details      Json
+  createdAt    DateTime    @default(now())
+
+  @@index([createdAt])
+  @@index([deliveryId])
+}
+
+model SystemMetric {
+  key       String   @id @db.VarChar(80)
+  value     Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+model MessengerState {
+  id        String        @id @default("singleton") @db.VarChar(32)
+  status    BaileysStatus @default(DISCONNECTED)
+  updatedAt DateTime      @updatedAt
+}

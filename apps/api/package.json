@@ -1,0 +1,42 @@
+{
+  "name": "@smartbox/api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "REST API and backend domain services for Smart Package Box",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "lint": "tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.1",
+    "@smartbox/contracts": "workspace:*",
+    "bcryptjs": "3.0.3",
+    "cors": "2.8.6",
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.6",
+    "helmet": "8.1.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/cors": "2.8.19",
+    "@types/express": "5.0.6",
+    "@types/node": "26.6.12",
+    "@types/supertest": "6.0.3",
+    "supertest": "7.3.2",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

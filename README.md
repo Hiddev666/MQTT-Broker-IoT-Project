@@ -1,6 +1,6 @@
 ﻿# Smart Package Box
 
-> Status: **Phase 0 selesai; Phase 1 siap deploy; Phase 2 foundation firmware ditambahkan** (20 Desember 2026). Konfigurasi Mosquitto/ACL dan uji internal (termasuk WSS internal) lolos. Gate WSS publik `mqtt.wahidaziz.space:443/` masih menunggu route tunnel existing stabil. Kode foundation firmware ESP32 (Arduino) sudah ada, namun validasi build/flash, WSS on-device, dan gate fisik masih pending. API, worker, dan dashboard belum dibuat.
+> Status: **Phase 0–3 terimplementasi di level kode** (20 Desember 2026). Konfigurasi Mosquitto/ACL dan uji internal (termasuk WSS internal) lolos. Phase 3 menambah Prisma/Postgres, API owner, OTP, MQTT worker, idempotensi, command outbox, dan enkripsi `OTP_COURIER`. Gate WSS publik `mqtt.wahidaziz.space:443/` masih menunggu route tunnel existing stabil. Validasi build/flash firmware, transaksi fisik, dan dashboard masih pending; solenoid tetap mock.
 
 Sistem kotak paket pintar berbasis ESP32 WROOM-32 (Arduino framework) dengan akses OTP, timbangan 20 kg, MQTT melalui WebSocket aman (WSS) via Cloudflare Tunnel, backend TypeScript/ESM, dashboard owner, dan notifikasi WhatsApp. PRD tetap berada di [`docs/PRD.md`](docs/PRD.md) sebagai *single source of truth*.
 
@@ -22,25 +22,26 @@ Sistem kotak paket pintar berbasis ESP32 WROOM-32 (Arduino framework) dengan aks
 
 ```text
 apps/
-  api/                    # Phase 3 â€” REST API owner
-  web/                    # Phase 5 â€” dashboard owner
-  mqtt-worker/            # Phase 3 â€” MQTT event/command worker
-  notification-worker/    # Phase 6 â€” Baileys outbox worker
+  api/                    # Phase 3 — REST API owner, domain services, repository
+  web/                    # Phase 5 — dashboard owner
+  mqtt-worker/            # Phase 3 — MQTT event consumer + command outbox publisher
+  notification-worker/    # Phase 6 — Baileys outbox worker
 packages/
-  contracts/              # Phase 0 â€” enum, topic, Zod schema, DTO, redaction (siap dipakai)
-prisma/                   # Phase 3
-docker-compose.yml        # Phase 1 â€” Mosquitto + cloudflared (profil tunnel)
+  contracts/              # Phase 0 — enum, topic, Zod schema, DTO, redaction
+prisma/                   # Phase 3 — schema, migration, seed
+docker-compose.yml        # Phase 1 + 3 — Mosquitto, Postgres, API, worker, tunnel profile
+Dockerfile                # Phase 3 — build image API/worker
 infra/
-  mosquitto/              # Phase 1 â€” mosquitto.conf, acl.example, passwords.example
-  cloudflared/            # Phase 1 â€” config.example.yml (referensi classic tunnel)
-firmware/esp32/           # Phase 2 â€” Arduino ESP32 WROOM-32, build system sendiri
+  mosquitto/              # Phase 1 — mosquitto.conf, acl.example, passwords.example
+  cloudflared/            # Phase 1 — config.example.yml (referensi classic tunnel)
+firmware/esp32/           # Phase 2 — Arduino ESP32 WROOM-32, build system sendiri
 docs/
   PRD.md
   architecture.md
-  planning/               # Rencana Phase 0â€“7, ADR, matriks test, waiver Q15=C
+  planning/               # Rencana Phase 0–7, ADR, matriks test, waiver Q15=C
 ```
 
-Direktori fase mendatang sengaja belum berisi kode aplikasi. Yang sudah diimplementasikan: `@smartbox/contracts` (Phase 0) dan konfigurasi broker/tunnel (Phase 1).
+Fase mendatang (`apps/web`, `apps/notification-worker`) sengaja belum berisi kode aplikasi. Yang sudah diimplementasikan: `@smartbox/contracts` (Phase 0), broker/tunnel (Phase 1), firmware foundation (Phase 2), dan backend/database (Phase 3).
 
 ---
 
@@ -81,6 +82,29 @@ pnpm lint
 
 `pnpm verify` menjalankan build, typecheck, dan seluruh test workspace. Test kontrak mencakup envelope/topic/enum, command expiry, DTO API, redaction OTP, dan pemeriksaan `.env.example`/`.gitignore`.
 
+### Phase 3: API + worker + database
+
+```powershell
+cp .env.example .env
+# Isi semua CHANGE_ME, terutama POSTGRES_PASSWORD, DATABASE_URL,
+# SESSION_SECRET, OTP_HMAC_SECRET, OTP_CIPHER_KEY, MQTT_PASSWORD,
+# OWNER_PASSWORD, dan CORS_ORIGINS.
+docker compose up -d --build
+```
+
+Compose menjalankan migrasi + seed otomatis pada container `api`, lalu API di `127.0.0.1:3000` dan worker MQTT internal. Endpoint liveness: `GET /healthz`; readiness: `GET /readyz` (DB + broker). Login owner memakai `POST /api/v1/auth/login` dengan `OWNER_EMAIL`/`OWNER_PASSWORD`; cookie session `HttpOnly` + CSRF double-submit (`x-csrf-token`).
+
+Untuk verifikasi lokal tanpa Docker/Postgres/Mosquitto:
+
+```powershell
+pnpm prisma:validate
+pnpm --filter @smartbox/api test
+pnpm --filter @smartbox/mqtt-worker test
+pnpm verify
+```
+
+Catatan: mode `NODE_ENV=production` menolak secret yang masih `CHANGE_ME`/`development-...`.
+
 ---
 
 ## 5. Konfigurasi default (sementara dan dapat diubah)
@@ -118,7 +142,7 @@ Semua nilai sensitif di `.env.example` memakai `CHANGE_ME`. Salin ke `.env` loka
 
 ## 6. Status keputusan owner
 
-- Q1â€“Q15 sudah dijawab dan tercatat di [`docs/planning/open-questions.md`](docs/planning/open-questions.md).
+- Q1–Q15 sudah dijawab dan tercatat di [`docs/planning/open-questions.md`](docs/planning/open-questions.md).
 - Q14: nomor WhatsApp kurir diinput owner di form Create OTP (opsional, E.164); fallback OTP tetap dashboard.
 - Q15=C: solenoid dipakai sebagai indikator, bukan `DoorState`. `CompletionSource.SOLENOID_INFERRED` hanya aktif setelah waiver.
 - Waiver Q15=C sudah ditandatangani 20 Desember 2026: [`docs/planning/04-risk-acceptance-door-state.md`](docs/planning/04-risk-acceptance-door-state.md). AC-03/AC-05/AC-09 tetap **waived dengan risiko**, bukan lolos penuh.
@@ -128,5 +152,5 @@ Semua nilai sensitif di `.env.example` memakai `CHANGE_ME`. Salin ke `.env` loka
 
 ## 7. Catatan implementasi
 
-Phase 1 hanya menambah Docker Compose, konfigurasi Mosquitto/ACL, dan contoh konfigurasi cloudflared. Phase 1 belum membuat schema Prisma, source API/worker/dashboard, firmware, file `.env` nyata, atau kredensial asli di repo. Perubahan kontrak setelah ini wajib melalui ADR baru dan migrasi yang terdokumentasi.
+Phase 3 memakai repository in-memory untuk test otomatis dan repository Prisma/Postgres untuk deployment. Aktuator tetap mock; `doorState` selalu `UNKNOWN`, `lockVerified=false`, dan `actuatorInferredDoorState` hanya advisory. Completion `SOLENOID_INFERRED` baru diproses bila `Q15_RISK_ACCEPTED=true`; default fail-safe `false`. File `.env` nyata, kredensial asli, dan hardware solenoid tidak pernah masuk repository. Perubahan kontrak setelah ini wajib melalui ADR baru dan migrasi yang terdokumentasi.
 

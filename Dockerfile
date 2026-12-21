@@ -5,7 +5,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 RUN corepack enable \
-    && corepack prepare pnpm@12.30.1 --activate
+    && corepack prepare pnpm@12.30.1 --activate || npm install -g pnpm@12.30.1
 
 WORKDIR /app
 

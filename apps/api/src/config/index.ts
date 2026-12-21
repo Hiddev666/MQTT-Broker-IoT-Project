@@ -43,6 +43,7 @@ const apiConfigSchema = z.object({
   courierOtpEnabled: booleanValue.default(true),
   calibrationViaDashboard: booleanValue.default(true),
   flybackInstalled: booleanValue.default(false),
+  mqttWsPath: z.string().min(1).default('/'),
   mqttUrl: z.string().min(1).default('mqtt://mosquitto:1883'),
   mqttUsername: z.string().min(1).default('smartbox-backend'),
   mqttPassword: z.string().min(1).default('CHANGE_ME'),
@@ -77,6 +78,7 @@ export type ApiConfigOverrides = Partial<ApiConfig> & {
   COURIER_OTP_ENABLED?: string | boolean;
   CALIBRATION_VIA_DASHBOARD?: string | boolean;
   FLYBACK_INSTALLED?: string | boolean;
+  MQTT_WS_PATH?: string;
   MQTT_URL?: string;
   MQTT_USERNAME?: string;
   MQTT_PASSWORD?: string;
@@ -110,6 +112,7 @@ function envToConfig(env: NodeJS.ProcessEnv): Record<string, unknown> {
     courierOtpEnabled: env.COURIER_OTP_ENABLED,
     calibrationViaDashboard: env.CALIBRATION_VIA_DASHBOARD,
     flybackInstalled: env.FLYBACK_INSTALLED,
+    mqttWsPath: env.MQTT_WS_PATH,
     mqttUrl: env.MQTT_URL,
     mqttUsername: env.MQTT_USERNAME,
     mqttPassword: env.MQTT_PASSWORD,

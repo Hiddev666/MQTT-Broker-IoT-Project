@@ -1,16 +1,22 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import express, { type Express, type RequestHandler } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
 import {
   calibrationFactorRequestSchema,
   calibrationTareRequestSchema,
   createDeliveryRequestSchema,
+  deliveryStatuses,
+  deviceIdSchema,
   loginRequestSchema,
   manualCompleteRequestSchema,
   notificationListQuerySchema,
   paginationQuerySchema,
   uuidSchema,
+  type DeliveryStatus,
 } from '@smartbox/contracts';
 import type { ApiConfig } from './config/index.js';
 import { uuid } from './domain/crypto.js';
@@ -45,6 +51,34 @@ export interface CreateApiAppOptions {
   config: ApiConfig;
   logger?: Logger;
   brokerCheck?: () => Promise<boolean>;
+  staticDir?: string;
+}
+
+const dateFilterSchema = z
+  .string()
+  .min(1)
+  .max(40)
+  .refine((value) => !Number.isNaN(Date.parse(value)), 'Invalid date filter');
+
+const deliveryListQuerySchema = paginationQuerySchema
+  .extend({
+    status: z.enum(deliveryStatuses).optional(),
+    deviceId: z.union([deviceIdSchema, uuidSchema]).optional(),
+    from: dateFilterSchema.optional(),
+    to: dateFilterSchema.optional(),
+  })
+  .strict();
+
+function normalizeFromDate(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return `${value}T00:00:00.000Z`;
+  return new Date(value).toISOString();
+}
+
+function normalizeToDate(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return `${value}T23:59:59.999Z`;
+  return new Date(value).toISOString();
 }
 
 function noopRateLimit(): RequestHandler {
@@ -85,7 +119,22 @@ export function createApiApp(options: CreateApiAppOptions): Express {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:', 'blob:'],
+          connectSrc: ["'self'"],
+          fontSrc: ["'self'", 'data:'],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+        },
+      },
+    }),
+  );
   app.use(
     cors({
       origin: (origin, callback) => {
@@ -227,10 +276,28 @@ export function createApiApp(options: CreateApiAppOptions): Express {
   app.get(
     '/api/v1/deliveries',
     requireAuth(authService),
-    validateQuery(paginationQuerySchema),
+    validateQuery(deliveryListQuerySchema),
     asyncRoute(async (req, res) => {
-      const query = validatedQuery<{ page: number; pageSize: number }>(req);
-      sendData(res, await deliveryService.list(query), { page: query.page, pageSize: query.pageSize });
+      const query = validatedQuery<{
+        page: number;
+        pageSize: number;
+        status?: DeliveryStatus;
+        deviceId?: string;
+        from?: string;
+        to?: string;
+      }>(req);
+      sendData(
+        res,
+        await deliveryService.list({
+          page: query.page,
+          pageSize: query.pageSize,
+          status: query.status,
+          deviceId: query.deviceId,
+          from: normalizeFromDate(query.from),
+          to: normalizeToDate(query.to),
+        }),
+        { page: query.page, pageSize: query.pageSize },
+      );
     }),
   );
 
@@ -242,6 +309,17 @@ export function createApiApp(options: CreateApiAppOptions): Express {
       const delivery = await deliveryService.get(id);
       if (!delivery) throw Errors.notFound('Delivery not found');
       sendData(res, delivery);
+    }),
+  );
+
+  app.get(
+    '/api/v1/deliveries/:id/timeline',
+    requireAuth(authService),
+    asyncRoute(async (req, res) => {
+      const id = uuidSchema.parse(String(req.params.id));
+      const detail = await deliveryService.getDetail(id);
+      if (!detail) throw Errors.notFound('Delivery not found');
+      sendData(res, detail);
     }),
   );
 
@@ -331,6 +409,60 @@ export function createApiApp(options: CreateApiAppOptions): Express {
       sendData(res, await notificationService.retry(getPrincipal(req), id));
     }),
   );
+
+  app.get(
+    '/api/v1/whatsapp/status',
+    requireAuth(authService),
+    asyncRoute(async (_req, res) => {
+      const queue = await notificationService.queueSummary();
+      sendData(res, {
+        status: 'DISCONNECTED' as const,
+        workerReady: false,
+        pairingQrAvailable: false,
+        qrDataUrl: null,
+        phaseNote:
+          'Integrasi Baileys WhatsApp worker dijadwalkan pada Phase 6. Untuk saat ini gunakan fallback OTP manual di dashboard.',
+        queue,
+        serverTime: new Date().toISOString(),
+      });
+    }),
+  );
+
+  app.get(
+    '/api/v1/settings',
+    requireAuth(authService),
+    asyncRoute(async (_req, res) => {
+      sendData(res, {
+        otpTtlSeconds: config.otpTtlSeconds,
+        otpMaxAttempts: config.otpMaxAttempts,
+        otpLockoutSeconds: config.otpLockoutSeconds,
+        unlockWindowSeconds: config.unlockWindowSeconds,
+        minPackageWeightGrams: config.minPackageWeightGrams,
+        scaleCapacityGrams: config.scaleCapacityGrams,
+        calibrationFactor: config.calibrationFactor,
+        doorStateSource: config.doorStateSource,
+        q15RiskAccepted: config.q15RiskAccepted,
+        courierOtpEnabled: config.courierOtpEnabled,
+        calibrationViaDashboard: config.calibrationViaDashboard,
+        flybackInstalled: config.flybackInstalled,
+        mqttWsPath: config.mqttWsPath,
+        finishKey: 'A',
+        noopKeys: ['B', 'C', 'D'],
+        ownerWhatsappMasked: config.ownerWhatsappNumber
+          ? `${config.ownerWhatsappNumber.slice(0, 4)}***${config.ownerWhatsappNumber.slice(-3)}`
+          : null,
+      });
+    }),
+  );
+
+  const staticDir = options.staticDir;
+  if (staticDir && fs.existsSync(path.join(staticDir, 'index.html'))) {
+    app.use(express.static(staticDir, { index: false, maxAge: '1h' }));
+    app.get(/^(?!\/api\/|\/healthz$|\/readyz$).*/, (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(staticDir, 'index.html'));
+    });
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);

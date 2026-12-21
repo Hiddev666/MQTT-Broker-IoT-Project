@@ -322,10 +322,14 @@ export class PrismaBackendRepository implements BackendRepository {
   }
 
   async listDeliveries(input: ListPageInput): Promise<DeliveryRecord[]> {
+    const createdAt: Prisma.DateTimeFilter = {};
+    if (input.from) createdAt.gte = new Date(input.from);
+    if (input.to) createdAt.lte = new Date(input.to);
     const rows = await this.client.delivery.findMany({
       where: {
         ...(input.status ? { status: input.status } : {}),
         ...(input.deviceId ? { deviceId: input.deviceId } : {}),
+        ...(input.from || input.to ? { createdAt } : {}),
       },
       orderBy: { createdAt: 'desc' },
       skip: (input.page - 1) * input.pageSize,
@@ -335,10 +339,14 @@ export class PrismaBackendRepository implements BackendRepository {
   }
 
   async countDeliveries(input: Omit<ListPageInput, 'page' | 'pageSize'>): Promise<number> {
+    const createdAt: Prisma.DateTimeFilter = {};
+    if (input.from) createdAt.gte = new Date(input.from);
+    if (input.to) createdAt.lte = new Date(input.to);
     return this.client.delivery.count({
       where: {
         ...(input.status ? { status: input.status } : {}),
         ...(input.deviceId ? { deviceId: input.deviceId } : {}),
+        ...(input.from || input.to ? { createdAt } : {}),
       },
     });
   }
@@ -841,9 +849,25 @@ export class PrismaBackendRepository implements BackendRepository {
     });
   }
 
+  async listEventsByDelivery(deliveryId: string): Promise<DeviceEventRecord[]> {
+    const rows = await this.client.deviceEvent.findMany({
+      where: { deliveryId },
+      orderBy: { receivedAt: 'asc' },
+    });
+    return rows.map(toEvent);
+  }
+
   async getNotification(id: string): Promise<NotificationRecord | null> {
     const row = await this.client.notification.findUnique({ where: { id } });
     return row ? toNotification(row) : null;
+  }
+
+  async listNotificationsByDelivery(deliveryId: string): Promise<NotificationRecord[]> {
+    const rows = await this.client.notification.findMany({
+      where: { deliveryId },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map(toNotification);
   }
 
   async listNotifications(input: ListPageInput): Promise<NotificationRecord[]> {
@@ -854,6 +878,12 @@ export class PrismaBackendRepository implements BackendRepository {
       take: input.pageSize,
     });
     return rows.map(toNotification);
+  }
+
+  async countNotifications(input: Omit<ListPageInput, 'page' | 'pageSize'>): Promise<number> {
+    return this.client.notification.count({
+      where: input.purpose ? { purpose: input.purpose } : {},
+    });
   }
 
   async retryNotification(input: RetryNotificationInput): Promise<NotificationRecord | null> {

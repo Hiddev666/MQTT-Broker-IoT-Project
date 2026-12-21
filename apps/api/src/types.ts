@@ -308,6 +308,8 @@ export interface ListPageInput {
   status?: DeliveryStatus;
   deviceId?: string;
   purpose?: NotificationPurpose;
+  from?: IsoTimestamp;
+  to?: IsoTimestamp;
 }
 
 export interface BackendRepository {
@@ -343,8 +345,11 @@ export interface BackendRepository {
   manualCompleteDelivery(input: ManualCompleteInput): Promise<DeliveryRecord | null>;
 
   recordEvent(input: RecordEventInput): Promise<RecordEventResult>;
+  listEventsByDelivery(deliveryId: string): Promise<DeviceEventRecord[]>;
   getNotification(id: string): Promise<NotificationRecord | null>;
   listNotifications(input: ListPageInput): Promise<NotificationRecord[]>;
+  countNotifications(input: Omit<ListPageInput, 'page' | 'pageSize'>): Promise<number>;
+  listNotificationsByDelivery(deliveryId: string): Promise<NotificationRecord[]>;
   retryNotification(input: RetryNotificationInput): Promise<NotificationRecord | null>;
 
   enqueueCalibrationCommand(input: EnqueueCalibrationInput): Promise<CommandOutboxRecord>;

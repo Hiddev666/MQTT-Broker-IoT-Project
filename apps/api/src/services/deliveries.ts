@@ -153,15 +153,104 @@ export class DeliveryService {
     return delivery ? this.toDto(delivery) : null;
   }
 
-  async list(input: { page: number; pageSize: number; status?: DeliveryStatus; deviceId?: string }): Promise<{
+  async list(input: {
+    page: number;
+    pageSize: number;
+    status?: DeliveryStatus;
+    deviceId?: string;
+    from?: string;
+    to?: string;
+  }): Promise<{
     items: DeliveryDto[];
     total: number;
   }> {
+    let resolvedDeviceId = input.deviceId;
+    if (resolvedDeviceId) {
+      const byCode = await this.repository.findDeviceByCode(resolvedDeviceId);
+      if (byCode) {
+        resolvedDeviceId = byCode.id;
+      } else {
+        const byId = await this.repository.findDeviceById(resolvedDeviceId);
+        if (!byId) {
+          return { items: [], total: 0 };
+        }
+        resolvedDeviceId = byId.id;
+      }
+    }
+    const filter = {
+      ...input,
+      ...(resolvedDeviceId ? { deviceId: resolvedDeviceId } : {}),
+    };
     const [deliveries, total] = await Promise.all([
-      this.repository.listDeliveries(input),
-      this.repository.countDeliveries(input),
+      this.repository.listDeliveries(filter),
+      this.repository.countDeliveries(filter),
     ]);
     return { items: await Promise.all(deliveries.map((delivery) => this.toDto(delivery))), total };
+  }
+
+  async getDetail(id: string): Promise<{
+    delivery: DeliveryDto;
+    actuatorInferredDoorStateAtCompletion: DeliveryRecord['actuatorInferredDoorStateAtCompletion'];
+    finalWeightGrams: number | null;
+    otpAttemptCount: number;
+    otpUsedAt: string | null;
+    accessGrantedAt: string | null;
+    updatedAt: string;
+    events: Array<{
+      id: string;
+      type: string;
+      topic: string;
+      requestId: string | null;
+      receivedAt: string;
+      payloadSanitized: Record<string, unknown>;
+    }>;
+    notifications: Array<{
+      id: string;
+      deliveryId: string;
+      purpose: 'OTP_COURIER' | 'DELIVERY_RECEIVED';
+      status: string;
+      recipientMasked: string;
+      retryCount: number;
+      lastError: string | null;
+      sentAt: string | null;
+      createdAt: string;
+    }>;
+  } | null> {
+    const delivery = await this.repository.getDelivery(id);
+    if (!delivery) return null;
+    const [device, events, notifications] = await Promise.all([
+      this.repository.findDeviceById(delivery.deviceId),
+      this.repository.listEventsByDelivery(delivery.id),
+      this.repository.listNotificationsByDelivery(delivery.id),
+    ]);
+    return {
+      delivery: toDeliveryDto(delivery, device?.deviceCode),
+      actuatorInferredDoorStateAtCompletion: delivery.actuatorInferredDoorStateAtCompletion,
+      finalWeightGrams: delivery.finalWeightGrams,
+      otpAttemptCount: delivery.otpAttemptCount,
+      otpUsedAt: delivery.otpUsedAt,
+      accessGrantedAt: delivery.accessGrantedAt,
+      updatedAt: delivery.updatedAt,
+      events: events.map((event) => ({
+        id: event.id,
+        type: event.type,
+        topic: event.topic,
+        requestId: event.requestId,
+        receivedAt: event.receivedAt,
+        payloadSanitized: event.payloadSanitized,
+      })),
+      notifications: notifications.map((notification) => ({
+        id: notification.id,
+        deliveryId: notification.deliveryId,
+        purpose: notification.purpose,
+        status: notification.status,
+        recipientMasked: notification.recipientMasked,
+        retryCount: notification.retryCount,
+        lastError: notification.lastError,
+        sentAt: notification.sentAt,
+        createdAt: notification.createdAt,
+      })),
+    };
   }
 
   async cancel(principal: Principal, id: string): Promise<DeliveryDto | null> {

@@ -13,6 +13,7 @@ COPY prisma ./prisma
 COPY packages/contracts/package.json ./packages/contracts/package.json
 COPY apps/api/package.json ./apps/api/package.json
 COPY apps/mqtt-worker/package.json ./apps/mqtt-worker/package.json
+COPY apps/web/package.json ./apps/web/package.json
 
 RUN pnpm install --frozen-lockfile
 

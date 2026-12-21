@@ -25,11 +25,30 @@ export class NotificationService {
     items: NotificationDto[];
     total: number;
   }> {
-    const [notifications, all] = await Promise.all([
+    const [notifications, total] = await Promise.all([
       this.repository.listNotifications(input),
-      this.repository.listNotifications({ ...input, page: 1, pageSize: 1000 }),
+      this.repository.countNotifications(input),
     ]);
-    return { items: notifications.map(toNotificationDto), total: all.length };
+    return { items: notifications.map(toNotificationDto), total };
+  }
+
+  async queueSummary(): Promise<{
+    pending: number;
+    processing: number;
+    sent: number;
+    failed: number;
+    retry: number;
+  }> {
+    const all = await this.repository.listNotifications({ page: 1, pageSize: 1000 });
+    const summary = { pending: 0, processing: 0, sent: 0, failed: 0, retry: 0 };
+    for (const item of all) {
+      if (item.status === 'PENDING') summary.pending += 1;
+      else if (item.status === 'PROCESSING') summary.processing += 1;
+      else if (item.status === 'SENT') summary.sent += 1;
+      else if (item.status === 'FAILED') summary.failed += 1;
+      else if (item.status === 'RETRY') summary.retry += 1;
+    }
+    return summary;
   }
 
   async retry(principal: AuthenticatedPrincipal, id: string): Promise<NotificationDto> {

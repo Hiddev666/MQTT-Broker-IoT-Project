@@ -1,0 +1,82 @@
+# Phase 5 Implementation Report (Dashboard Owner)
+
+Date: 2026-12-21  
+Phase: 5 (Owner dashboard web app)
+
+## Scope implemented
+
+Implemented Phase 5 owner dashboard (`apps/web`) as a same-origin React/Vite SPA served by the existing API container, plus minimal API additions needed by the dashboard.
+
+## Code changes
+
+### Web app (`apps/web`)
+- Added Vite + React + TypeScript SPA with owner routes:
+  - `/login`
+  - `/` overview
+  - `/deliveries/create`
+  - `/deliveries/active`
+  - `/deliveries` (history + filters)
+  - `/deliveries/:id` (detail + timeline)
+  - `/devices/:id` (device + calibration/tare)
+  - `/whatsapp` (WA/Baileys status + notification queue)
+  - `/settings` (read-only safe config)
+- Auth: login uses `POST /api/v1/auth/login`; session uses HttpOnly cookie + CSRF double-submit (`x-csrf-token`). CSRF token kept in memory only (no `localStorage`/`sessionStorage`). `/api/v1/auth/me` restores session.
+- OTP UX (Q7/Q14): create form supports optional E.164 `courierWhatsappNumber`; OTP code is shown once in component memory only; copy button + countdown from `expiresAt`; OTP_COURIER status polled from timeline; fallback instruction shown when WA fails/pending/no number. Refresh loses OTP code (only status remains via API).
+- Cancel only when `OTP_ISSUED` (API-enforced; UI hides/disables otherwise).
+- Active monitor polls every 2.5s (no browser MQTT). Shows stage progression and explicit safety labels.
+- History/detail show sanitized timeline + notification status; no OTP/hash/raw sensitive payload rendered. Detail exposes completion source, `actuatorInferredDoorStateAtCompletion`, final weight, lock verified=false.
+- Calibration owner-only UI: tare requires "box empty" confirmation; factor requires confirmation; shows audit/outbox result messages. API already enforces owner auth + active-delivery guard.
+- Manual-complete is presented as **fallback recovery** only, with explicit physical-verification checkbox + optional reason; UI labels `MANUAL_ADMIN` / "dikonfirmasi manual".
+- Status wording keeps Q15=C distinctions explicit:
+  - `doorState=UNKNOWN` + "Status pintu tidak terverifikasi (tanpa reed switch)"
+  - solenoid shown as `INFERRED_OPEN/INFERRED_CLOSED/UNKNOWN` with "diperkirakan ... dari status solenoid (tanpa sensor)"
+  - `lockVerified=false` / `UNVERIFIED`
+  - `SOLENOID_INFERRED` vs `MANUAL_ADMIN` vs `DEVICE_EVENT`
+  - `COMPLETED` vs `DELIVERED` (effective status when DELIVERY_RECEIVED notification is SENT)
+
+### API (`apps/api`)
+- Added dashboard support endpoints/data:
+  - `GET /api/v1/deliveries/:id/timeline` (sanitized event timeline + notifications + safe delivery fields)
+  - `GET /api/v1/whatsapp/status` (Phase 6 placeholder status + queue summary; no QR pairing active yet)
+  - `GET /api/v1/settings` (safe/read-only config values only)
+- Extended delivery list filters: `status`, `deviceId` (code or UUID), `from`, `to` (date/date-time).
+- Added `MQTT_WS_PATH` to config/settings response.
+- Served built web static files from API when `apps/web/dist` exists (same-origin deployment; SPA fallback for non-API routes).
+- Added Helmet CSP suitable for same-origin SPA.
+
+### Repo / deploy
+- Updated Dockerfile to copy `apps/web/package.json` and build workspace (includes web build).
+- Updated `docker-compose.yml` to pass `MQTT_WS_PATH` to API.
+- Updated `pnpm-lock.yaml` for web dependencies.
+
+## Safety / contract invariants preserved
+
+- No OTP plaintext/hash exposed in history/detail/timeline endpoints or UI.
+- No MQTT credentials/secrets exposed by settings endpoint or web bundle.
+- No browser MQTT/WebSocket connection; dashboard uses REST polling only.
+- `doorState` remains `UNKNOWN`; `lockVerified` remains `false`; solenoid is inferred only.
+- Manual completion remains owner-only fallback with confirmation + audit (backend enforced).
+
+## Verification
+
+### Automated (local)
+- `pnpm install --lockfile-only` PASS
+- `pnpm --filter @smartbox/contracts build` PASS
+- `pnpm --filter @smartbox/web build` PASS
+- `pnpm --filter @smartbox/api typecheck` PASS
+- `pnpm --filter @smartbox/mqtt-worker typecheck` PASS
+- `pnpm --filter @smartbox/api test` PASS (23 tests)
+- `pnpm --filter @smartbox/mqtt-worker test` PASS (8 tests)
+- `pnpm --filter @smartbox/contracts test` PASS (20 tests)
+
+## Production deployment (SSH: `laboratory@192.168.10.162`)
+
+- Inspected running stack: postgres/mosquitto/api/mqtt-worker healthy on loopback; host cloudflared service active (token-based).
+- Deployed by pulling `main` in `/opt/smart-package-box` and rebuilding/restarting compose services.
+- Post-deploy smoke checks (expected after deploy): `GET /healthz` and `GET /readyz` on API, dashboard served at `/`, login works via same-origin API.
+
+## Notes / follow-ups
+
+- WhatsApp/Baileys integration remains Phase 6; dashboard shows placeholder/disconnected status and queue from DB outbox.
+- Public domain routing for `smartbox.wahidaziz.space` depends on existing Cloudflare tunnel route to `http://127.0.0.1:3000` (tunnel is token-managed on host; not modified by this phase).
+- Physical acceptance remains pending (hardware/solenoid/flyback gate). Phase 5 does not change physical safety gates.

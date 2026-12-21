@@ -223,6 +223,8 @@ export class MemoryBackendRepository implements BackendRepository {
     const filtered = [...this.deliveries.values()]
       .filter((delivery) => !input.status || delivery.status === input.status)
       .filter((delivery) => !input.deviceId || delivery.deviceId === input.deviceId)
+      .filter((delivery) => !input.from || delivery.createdAt >= input.from)
+      .filter((delivery) => !input.to || delivery.createdAt <= input.to)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(offset, offset + input.pageSize);
     return clone(filtered);
@@ -231,7 +233,9 @@ export class MemoryBackendRepository implements BackendRepository {
   async countDeliveries(input: Omit<ListPageInput, 'page' | 'pageSize'>): Promise<number> {
     return [...this.deliveries.values()]
       .filter((delivery) => !input.status || delivery.status === input.status)
-      .filter((delivery) => !input.deviceId || delivery.deviceId === input.deviceId).length;
+      .filter((delivery) => !input.deviceId || delivery.deviceId === input.deviceId)
+      .filter((delivery) => !input.from || delivery.createdAt >= input.from)
+      .filter((delivery) => !input.to || delivery.createdAt <= input.to).length;
   }
 
   async countActiveDeliveries(deviceId?: string): Promise<number> {
@@ -690,9 +694,25 @@ export class MemoryBackendRepository implements BackendRepository {
     this.notifications.set(notification.id, notification);
   }
 
+  async listEventsByDelivery(deliveryId: string): Promise<DeviceEventRecord[]> {
+    return clone(
+      [...this.events.values()]
+        .filter((event) => event.deliveryId === deliveryId)
+        .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt)),
+    );
+  }
+
   async getNotification(id: string): Promise<NotificationRecord | null> {
     const notification = this.notifications.get(id);
     return notification ? clone(notification) : null;
+  }
+
+  async listNotificationsByDelivery(deliveryId: string): Promise<NotificationRecord[]> {
+    return clone(
+      [...this.notifications.values()]
+        .filter((notification) => notification.deliveryId === deliveryId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    );
   }
 
   async listNotifications(input: ListPageInput): Promise<NotificationRecord[]> {
@@ -703,6 +723,10 @@ export class MemoryBackendRepository implements BackendRepository {
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .slice(offset, offset + input.pageSize),
     );
+  }
+
+  async countNotifications(input: Omit<ListPageInput, 'page' | 'pageSize'>): Promise<number> {
+    return [...this.notifications.values()].filter((notification) => !input.purpose || notification.purpose === input.purpose).length;
   }
 
   async retryNotification(input: RetryNotificationInput): Promise<NotificationRecord | null> {

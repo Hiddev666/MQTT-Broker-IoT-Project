@@ -15,6 +15,16 @@ export interface AuthenticatedPrincipal {
   sessionToken: string;
 }
 
+export interface AuthUser {
+  id: string;
+  email: string;
+  role: 'OWNER';
+}
+
+export function toAuthUser(user: UserRecord): AuthUser {
+  return { id: user.id, email: user.email, role: user.role };
+}
+
 export function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 12);
 }
@@ -48,7 +58,7 @@ export class AuthService {
   ) {}
 
   async login(email: string, password: string): Promise<{
-    user: UserRecord;
+    user: AuthUser;
     sessionCookieValue: string;
     csrfToken: string;
     expiresAt: string;
@@ -75,7 +85,7 @@ export class AuthService {
     });
 
     return {
-      user,
+      user: toAuthUser(user),
       sessionCookieValue: createSessionCookieValue(token, this.config.sessionSecret),
       csrfToken: randomToken(24),
       expiresAt,

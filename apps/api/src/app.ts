@@ -39,7 +39,7 @@ import {
   validatedQuery,
   type CookieOptions,
 } from './middleware/http.js';
-import { AuthService, CSRF_COOKIE_NAME, SESSION_COOKIE_NAME, SESSION_TTL_SECONDS } from './services/auth.js';
+import { AuthService, CSRF_COOKIE_NAME, SESSION_COOKIE_NAME, SESSION_TTL_SECONDS, toAuthUser } from './services/auth.js';
 import { DashboardService } from './services/dashboard.js';
 import { DeliveryService } from './services/deliveries.js';
 import { DeviceService } from './services/devices.js';
@@ -102,6 +102,13 @@ function currentCsrfToken(req: express.Request): string {
   return parseCookies(req.headers.cookie)[CSRF_COOKIE_NAME] ?? uuid();
 }
 
+function headerValue(headers: express.Request['headers'], name: string): string | null {
+  const value = headers[name];
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value[0] ?? null;
+  return null;
+}
+
 export function createApiApp(options: CreateApiAppOptions): Express {
   const { repository, config } = options;
   const logger = options.logger ?? {
@@ -136,19 +143,31 @@ export function createApiApp(options: CreateApiAppOptions): Express {
     }),
   );
   app.use(
-    cors({
-      origin: (origin, callback) => {
-        if (!origin) {
-          callback(null, true);
-          return;
+    cors((req, callback) => {
+      const origin = headerValue(req.headers, 'origin');
+      if (!origin || config.corsOrigins.includes(origin)) {
+        callback(null, { origin: origin ?? false, credentials: true });
+        return;
+      }
+      // Same-origin dashboard requests include an Origin header on POST.
+      // Accept when Origin host matches the request host (including proxy headers).
+      const forwardedHost = headerValue(req.headers, 'x-forwarded-host')?.split(',')[0]?.trim();
+      const requestHost = forwardedHost ?? headerValue(req.headers, 'host');
+      if (requestHost) {
+        try {
+          const originHost = new URL(origin).host;
+          const normalizedRequestHost = requestHost.replace(/:\d+$/, (port) =>
+            port === ':80' || port === ':443' ? '' : port,
+          );
+          if (originHost === requestHost || originHost === normalizedRequestHost) {
+            callback(null, { origin, credentials: true });
+            return;
+          }
+        } catch {
+          // fall through to forbidden
         }
-        if (config.corsOrigins.includes(origin)) {
-          callback(null, true);
-          return;
-        }
-        callback(Errors.forbidden('CORS origin not allowed'));
-      },
-      credentials: true,
+      }
+      callback(Errors.forbidden('CORS origin not allowed'));
     }),
   );
   app.use(express.json({ limit: '32kb' }));
@@ -247,7 +266,7 @@ export function createApiApp(options: CreateApiAppOptions): Express {
       const principal = getPrincipal(req);
       const csrfToken = currentCsrfToken(req);
       res.setHeader('Set-Cookie', serializeCookie(CSRF_COOKIE_NAME, csrfToken, csrfCookieOptions(config, SESSION_TTL_SECONDS)));
-      sendData(res, { user: principal.user }, { csrfToken });
+      sendData(res, { user: toAuthUser(principal.user) }, { csrfToken });
     }),
   );
 

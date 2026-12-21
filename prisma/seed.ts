@@ -14,11 +14,20 @@ async function main(): Promise<void> {
   }
 
   const passwordHash = await bcrypt.hash(password, 12);
-  await prisma.user.upsert({
-    where: { email },
-    update: {},
-    create: { email, passwordHash, role: 'OWNER' },
+  // The .env values are authoritative: update the existing owner so changing
+  // OWNER_EMAIL/OWNER_PASSWORD and restarting compose actually takes effect.
+  const existingOwner = await prisma.user.findFirst({
+    where: { role: 'OWNER' },
+    orderBy: { createdAt: 'asc' },
   });
+  if (existingOwner) {
+    await prisma.user.update({
+      where: { id: existingOwner.id },
+      data: { email, passwordHash },
+    });
+  } else {
+    await prisma.user.create({ data: { email, passwordHash, role: 'OWNER' } });
+  }
 
   await prisma.device.upsert({
     where: { deviceCode },

@@ -43,6 +43,8 @@ Implemented Phase 5 owner dashboard (`apps/web`) as a same-origin React/Vite SPA
 - Added `MQTT_WS_PATH` to config/settings response.
 - Served built web static files from API when `apps/web/dist` exists (same-origin deployment; SPA fallback for non-API routes).
 - Added Helmet CSP suitable for same-origin SPA.
+- Sanitized auth responses: `POST /api/v1/auth/login` and `GET /api/v1/auth/me` now return only `id`, `email`, `role` in `user` (never `passwordHash`).
+- CORS accepts same-origin browser requests when the request `Origin` host matches `Host`/`X-Forwarded-Host`, even when `CORS_ORIGINS` is empty; explicitly configured origins still work and unknown origins are rejected with 403.
 
 ### Repo / deploy
 - Updated Dockerfile to copy `apps/web/package.json` and build workspace (includes web build).
@@ -52,6 +54,7 @@ Implemented Phase 5 owner dashboard (`apps/web`) as a same-origin React/Vite SPA
 ## Safety / contract invariants preserved
 
 - No OTP plaintext/hash exposed in history/detail/timeline endpoints or UI.
+- No password hash exposed in login/me auth responses.
 - No MQTT credentials/secrets exposed by settings endpoint or web bundle.
 - No browser MQTT/WebSocket connection; dashboard uses REST polling only.
 - `doorState` remains `UNKNOWN`; `lockVerified` remains `false`; solenoid is inferred only.
@@ -65,18 +68,27 @@ Implemented Phase 5 owner dashboard (`apps/web`) as a same-origin React/Vite SPA
 - `pnpm --filter @smartbox/web build` PASS
 - `pnpm --filter @smartbox/api typecheck` PASS
 - `pnpm --filter @smartbox/mqtt-worker typecheck` PASS
-- `pnpm --filter @smartbox/api test` PASS (23 tests)
+- `pnpm --filter @smartbox/api test` PASS (23 tests; the default 5s per-test timeout was intermittently exceeded under local load because login uses bcrypt cost 12 — a normal re-run passed all 23 tests in ~30s)
 - `pnpm --filter @smartbox/mqtt-worker test` PASS (8 tests)
 - `pnpm --filter @smartbox/contracts test` PASS (20 tests)
 
 ## Production deployment (SSH: `laboratory@192.168.10.162`)
 
 - Inspected running stack: postgres/mosquitto/api/mqtt-worker healthy on loopback; host cloudflared service active (token-based).
-- Deployed by pulling `main` in `/opt/smart-package-box` and rebuilding/restarting compose services.
-- Post-deploy smoke checks (expected after deploy): `GET /healthz` and `GET /readyz` on API, dashboard served at `/`, login works via same-origin API.
+- Deployed by pulling `main` in `/opt/smart-package-box` and rebuilding/restarting compose services with `docker compose up -d --build`.
+- Production HEAD after deploy: `d721b24 fix(api): sanitize auth user payload and allow same-origin CORS`.
+- Post-deploy smoke evidence (all verified over SSH against `http://127.0.0.1:3000`):
+  - `GET /healthz` → `{"status":"ok","service":"api"}`; `GET /readyz` → `{"ready":true,"database":true,"broker":true}`.
+  - `GET /` → 200 `text/html`, title "Smart Package Box — Dashboard Owner"; JS/CSS assets → 200 with correct content types; SPA route `/deliveries/active` → 200 (fallback works).
+  - Login with wrong password → 401; login with owner credentials → 200, `user` contains only `id`/`email`/`role` (no `passwordHash`), CSRF token returned and cookie set.
+  - `GET /api/v1/auth/me` → 200 with sanitized user (no `passwordHash`).
+  - Authenticated `dashboard/summary`, `settings`, `whatsapp/status`, `devices`, `deliveries`, `notifications` → all 200.
+  - `GET /api/v1/deliveries/<unknown-uuid>/timeline` → 404 `NOT_FOUND` (no data leakage).
+  - CORS: `Origin: https://smartbox.wahidaziz.space` with matching `X-Forwarded-Host` → 200 with `Access-Control-Allow-Origin` reflected + `Access-Control-Allow-Credentials: true`; `Origin: https://evil.example.com` → 403.
+  - CSRF: mutation without `x-csrf-token` → 403.
 
 ## Notes / follow-ups
 
 - WhatsApp/Baileys integration remains Phase 6; dashboard shows placeholder/disconnected status and queue from DB outbox.
-- Public domain routing for `smartbox.wahidaziz.space` depends on existing Cloudflare tunnel route to `http://127.0.0.1:3000` (tunnel is token-managed on host; not modified by this phase).
+- Public domain routing for `smartbox.wahidaziz.space` depends on an externally managed Cloudflare tunnel route to `http://127.0.0.1:3000`; the tunnel is token-managed on the host and was not modified in this phase. Reachability from inside the production host was not confirmed (`curl https://smartbox.wahidaziz.space/healthz` returned 000 during checks), so public-URL verification remains a follow-up.
 - Physical acceptance remains pending (hardware/solenoid/flyback gate). Phase 5 does not change physical safety gates.

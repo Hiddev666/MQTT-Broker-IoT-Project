@@ -45,10 +45,12 @@ Implemented Phase 5 owner dashboard (`apps/web`) as a same-origin React/Vite SPA
 - Added Helmet CSP suitable for same-origin SPA.
 - Sanitized auth responses: `POST /api/v1/auth/login` and `GET /api/v1/auth/me` now return only `id`, `email`, `role` in `user` (never `passwordHash`).
 - CORS accepts same-origin browser requests when the request `Origin` host matches `Host`/`X-Forwarded-Host`, even when `CORS_ORIGINS` is empty; explicitly configured origins still work and unknown origins are rejected with 403.
+- Session/CSRF cookies set `Secure` only when the request actually arrived over HTTPS (`req.secure`, honoring `X-Forwarded-Proto` behind the tunnel), so plain-HTTP LAN login works while HTTPS deployments keep secure cookies.
 
 ### Repo / deploy
 - Updated Dockerfile to copy `apps/web/package.json` and build workspace (includes web build).
 - Updated `docker-compose.yml` to pass `MQTT_WS_PATH` to API.
+- Exposed the API container on `0.0.0.0:3000` (instead of `127.0.0.1:3000`) so the dashboard is reachable directly from the LAN at `http://192.168.10.162:3000`.
 - Updated `pnpm-lock.yaml` for web dependencies.
 
 ## Safety / contract invariants preserved
@@ -76,7 +78,7 @@ Implemented Phase 5 owner dashboard (`apps/web`) as a same-origin React/Vite SPA
 
 - Inspected running stack: postgres/mosquitto/api/mqtt-worker healthy on loopback; host cloudflared service active (token-based).
 - Deployed by pulling `main` in `/opt/smart-package-box` and rebuilding/restarting compose services with `docker compose up -d --build`.
-- Production HEAD after deploy: `d721b24 fix(api): sanitize auth user payload and allow same-origin CORS`.
+- Production HEAD after final deploy: `6ef59cc fix: expose dashboard on LAN port 3000 and support HTTP session cookies`.
 - Post-deploy smoke evidence (all verified over SSH against `http://127.0.0.1:3000`):
   - `GET /healthz` → `{"status":"ok","service":"api"}`; `GET /readyz` → `{"ready":true,"database":true,"broker":true}`.
   - `GET /` → 200 `text/html`, title "Smart Package Box — Dashboard Owner"; JS/CSS assets → 200 with correct content types; SPA route `/deliveries/active` → 200 (fallback works).
@@ -86,6 +88,12 @@ Implemented Phase 5 owner dashboard (`apps/web`) as a same-origin React/Vite SPA
   - `GET /api/v1/deliveries/<unknown-uuid>/timeline` → 404 `NOT_FOUND` (no data leakage).
   - CORS: `Origin: https://smartbox.wahidaziz.space` with matching `X-Forwarded-Host` → 200 with `Access-Control-Allow-Origin` reflected + `Access-Control-Allow-Credentials: true`; `Origin: https://evil.example.com` → 403.
   - CSRF: mutation without `x-csrf-token` → 403.
+- LAN access verification (from a separate machine on the network):
+  - `docker ps` → `0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp`; `ss` confirms `LISTEN 0.0.0.0:3000`.
+  - `http://192.168.10.162:3000/` → 200 with dashboard HTML and security headers.
+  - Login over plain HTTP → 200; `Set-Cookie` has `HttpOnly; SameSite=Strict` and no `Secure` flag; `GET /api/v1/auth/me` with the cookie → 200.
+  - Simulated HTTPS (`X-Forwarded-Proto: https`) → `Set-Cookie` includes `Secure`, so tunnel/HTTPS clients remain protected.
+  - CORS with `Origin: http://192.168.10.162:3000` → reflected `Access-Control-Allow-Origin` + `Allow-Credentials: true`.
 
 ## Notes / follow-ups
 

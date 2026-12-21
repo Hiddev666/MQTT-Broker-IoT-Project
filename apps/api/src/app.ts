@@ -85,17 +85,19 @@ function noopRateLimit(): RequestHandler {
   return (_req, _res, next) => next();
 }
 
-function cookieOptions(config: ApiConfig, maxAge?: number): CookieOptions {
+function cookieOptions(req: express.Request, maxAge?: number): CookieOptions {
   return {
     httpOnly: true,
-    secure: config.nodeEnv === 'production',
+    // Secure only when the request itself arrived over HTTPS (direct LAN HTTP
+    // access must be able to store the session cookie).
+    secure: req.secure,
     sameSite: 'Strict',
     ...(maxAge !== undefined ? { maxAge } : {}),
   };
 }
 
-function csrfCookieOptions(config: ApiConfig, maxAge?: number): CookieOptions {
-  return { ...cookieOptions(config, maxAge), httpOnly: false };
+function csrfCookieOptions(req: express.Request, maxAge?: number): CookieOptions {
+  return { ...cookieOptions(req, maxAge), httpOnly: false };
 }
 
 function currentCsrfToken(req: express.Request): string {
@@ -234,9 +236,9 @@ export function createApiApp(options: CreateApiAppOptions): Express {
           serializeCookie(
             SESSION_COOKIE_NAME,
             result.sessionCookieValue,
-            cookieOptions(config, SESSION_TTL_SECONDS),
+            cookieOptions(req, SESSION_TTL_SECONDS),
           ),
-          serializeCookie(CSRF_COOKIE_NAME, result.csrfToken, csrfCookieOptions(config, SESSION_TTL_SECONDS)),
+          serializeCookie(CSRF_COOKIE_NAME, result.csrfToken, csrfCookieOptions(req, SESSION_TTL_SECONDS)),
         ],
       );
       sendData(res, { user: result.user, expiresAt: result.expiresAt }, { csrfToken: result.csrfToken });
@@ -251,8 +253,8 @@ export function createApiApp(options: CreateApiAppOptions): Express {
       res.setHeader(
         'Set-Cookie',
         [
-          clearCookie(SESSION_COOKIE_NAME, cookieOptions(config)),
-          clearCookie(CSRF_COOKIE_NAME, csrfCookieOptions(config)),
+          clearCookie(SESSION_COOKIE_NAME, cookieOptions(req)),
+          clearCookie(CSRF_COOKIE_NAME, csrfCookieOptions(req)),
         ],
       );
       sendData(res, { loggedOut: true });
@@ -265,7 +267,7 @@ export function createApiApp(options: CreateApiAppOptions): Express {
     asyncRoute(async (req, res) => {
       const principal = getPrincipal(req);
       const csrfToken = currentCsrfToken(req);
-      res.setHeader('Set-Cookie', serializeCookie(CSRF_COOKIE_NAME, csrfToken, csrfCookieOptions(config, SESSION_TTL_SECONDS)));
+      res.setHeader('Set-Cookie', serializeCookie(CSRF_COOKIE_NAME, csrfToken, csrfCookieOptions(req, SESSION_TTL_SECONDS)));
       sendData(res, { user: toAuthUser(principal.user) }, { csrfToken });
     }),
   );

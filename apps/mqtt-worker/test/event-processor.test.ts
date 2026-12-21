@@ -169,6 +169,21 @@ describe('MQTT worker event processor', () => {
       allowedDelivery.id,
     );
     await allowedProcessor.processMessage(verifyAllowed.topic, verifyAllowed.payload);
+    const finish = envelope(
+      'delivery.finish-request',
+      'events/delivery/finish-request',
+      {
+        requestId: uuid(),
+        weightGrams: 150,
+        weightStable: true,
+        scaleState: 'READY',
+        doorState: 'UNKNOWN',
+        actuatorInferredDoorState: 'INFERRED_CLOSED',
+        overload: false,
+      },
+      allowedDelivery.id,
+    );
+    await allowedProcessor.processMessage(finish.topic, finish.payload);
     const completedAllowed = envelope(
       'delivery.completed',
       'events/delivery/completed',

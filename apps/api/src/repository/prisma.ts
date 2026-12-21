@@ -7,6 +7,7 @@ import {
 import {
   AccessRejectReason,
   AuditAction,
+  ActuatorInferredDoorState,
   CompletionSource,
   DeliveryStatus,
   NotificationPurpose,
@@ -676,17 +677,76 @@ export class PrismaBackendRepository implements BackendRepository {
     }
   }
 
+  async markFinishFlow(input: {
+    deliveryId: string;
+    requestId: string;
+    finalWeightGrams: number;
+    actuatorInferredDoorState: ActuatorInferredDoorState;
+    now: string;
+  }): Promise<DeliveryRecord | null> {
+    return this.client.$transaction(async (tx) => {
+      const existing = await tx.delivery.findUnique({ where: { id: input.deliveryId } });
+      if (!existing) return null;
+      if (existing.status === DeliveryStatus.COMPLETED) return toDelivery(existing);
+      if (existing.status === DeliveryStatus.WAITING_DOOR_CLOSE || existing.status === DeliveryStatus.LOCKING) {
+        return toDelivery(existing);
+      }
+
+      let status: DeliveryStatus = existing.status as DeliveryStatus;
+      let version = existing.version;
+      const bump = async (to: DeliveryStatus) => {
+        assertDeliveryTransition(status, to);
+        status = to;
+        version += 1;
+      };
+      if (status === DeliveryStatus.ACCESS_GRANTED) await bump(DeliveryStatus.DOOR_OPEN);
+      if (status === DeliveryStatus.DOOR_OPEN) await bump(DeliveryStatus.FINISH_REQUESTED);
+      if (status === DeliveryStatus.FINISH_REQUESTED) await bump(DeliveryStatus.WAITING_DOOR_CLOSE);
+
+      const updated = await tx.delivery.update({
+        where: { id: existing.id, version: existing.version },
+        data: {
+          status,
+          weightGrams: input.finalWeightGrams,
+          finalWeightGrams: input.finalWeightGrams,
+          actuatorInferredDoorState: input.actuatorInferredDoorState,
+          doorState: 'UNKNOWN',
+          lockVerified: false,
+          version,
+          updatedAt: new Date(input.now),
+        },
+      });
+
+      return toDelivery(updated);
+    });
+  }
+
   async completeDelivery(input: CompleteDeliveryInput): Promise<DeliveryRecord | null> {
     const existing = await this.client.delivery.findUnique({ where: { id: input.deliveryId } });
     if (!existing) return null;
     if (existing.status === DeliveryStatus.COMPLETED) return toDelivery(existing);
     if (input.source === CompletionSource.SOLENOID_INFERRED && !input.q15RiskAccepted) return null;
     if (input.source === CompletionSource.DEVICE_EVENT) return null;
-    assertDeliveryTransition(existing.status, DeliveryStatus.COMPLETED);
 
     return this.client.$transaction(async (tx) => {
+      const current = await tx.delivery.findUnique({ where: { id: input.deliveryId } });
+      if (!current) return null;
+      if (current.status === DeliveryStatus.COMPLETED) return toDelivery(current);
+
+      let status: DeliveryStatus = current.status as DeliveryStatus;
+      let version = current.version;
+      const bump = async (to: DeliveryStatus) => {
+        assertDeliveryTransition(status, to);
+        status = to;
+        version += 1;
+      };
+      if (status === DeliveryStatus.ACCESS_GRANTED) await bump(DeliveryStatus.DOOR_OPEN);
+      if (status === DeliveryStatus.DOOR_OPEN) await bump(DeliveryStatus.FINISH_REQUESTED);
+      if (status === DeliveryStatus.FINISH_REQUESTED) await bump(DeliveryStatus.WAITING_DOOR_CLOSE);
+      assertDeliveryTransition(status, DeliveryStatus.COMPLETED);
+
       const updated = await tx.delivery.update({
-        where: { id: input.deliveryId, version: existing.version },
+        where: { id: current.id, version: current.version },
         data: {
           status: DeliveryStatus.COMPLETED,
           completionSource: input.source,
@@ -696,7 +756,7 @@ export class PrismaBackendRepository implements BackendRepository {
           lockVerified: false,
           finalWeightGrams: input.finalWeightGrams,
           weightGrams: input.finalWeightGrams,
-          version: { increment: 1 },
+          version: version + 1,
           updatedAt: new Date(input.now),
         },
       });

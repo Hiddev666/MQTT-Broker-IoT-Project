@@ -167,6 +167,15 @@ export class WorkerEventProcessor {
             : event.data.weightGrams < this.config.minPackageWeightGrams
               ? 'WEIGHT_BELOW_MINIMUM'
               : 'SCALE_NOT_READY';
+        if (accepted && event.transactionId) {
+          await this.repository.markFinishFlow({
+            deliveryId: event.transactionId,
+            requestId: event.data.requestId,
+            finalWeightGrams: event.data.weightGrams,
+            actuatorInferredDoorState: event.data.actuatorInferredDoorState,
+            now: receivedAt,
+          });
+        }
         await this.enqueue(
           deviceId,
           event.transactionId,

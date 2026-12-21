@@ -538,6 +538,45 @@ export class MemoryBackendRepository implements BackendRepository {
     });
   }
 
+  async markFinishFlow(input: {
+    deliveryId: string;
+    requestId: string;
+    finalWeightGrams: number;
+    actuatorInferredDoorState: ActuatorInferredDoorState;
+    now: string;
+  }): Promise<DeliveryRecord | null> {
+    return this.exclusive(() => {
+      const delivery = this.deliveries.get(input.deliveryId);
+      if (!delivery) return null;
+      if (delivery.status === DeliveryStatus.COMPLETED) return clone(delivery);
+      if (delivery.status === DeliveryStatus.WAITING_DOOR_CLOSE || delivery.status === DeliveryStatus.LOCKING) {
+        return clone(delivery);
+      }
+      if (delivery.status === DeliveryStatus.ACCESS_GRANTED) {
+        assertDeliveryTransition(delivery.status, DeliveryStatus.DOOR_OPEN);
+        delivery.status = DeliveryStatus.DOOR_OPEN;
+        delivery.version += 1;
+      }
+      if (delivery.status === DeliveryStatus.DOOR_OPEN) {
+        assertDeliveryTransition(delivery.status, DeliveryStatus.FINISH_REQUESTED);
+        delivery.status = DeliveryStatus.FINISH_REQUESTED;
+        delivery.version += 1;
+      }
+      if (delivery.status === DeliveryStatus.FINISH_REQUESTED) {
+        assertDeliveryTransition(delivery.status, DeliveryStatus.WAITING_DOOR_CLOSE);
+        delivery.status = DeliveryStatus.WAITING_DOOR_CLOSE;
+        delivery.version += 1;
+      }
+      delivery.weightGrams = input.finalWeightGrams;
+      delivery.finalWeightGrams = input.finalWeightGrams;
+      delivery.actuatorInferredDoorState = input.actuatorInferredDoorState;
+      delivery.doorState = DoorState.UNKNOWN;
+      delivery.lockVerified = false;
+      delivery.updatedAt = input.now;
+      return clone(delivery);
+    });
+  }
+
   async completeDelivery(input: CompleteDeliveryInput): Promise<DeliveryRecord | null> {
     return this.exclusive(() => {
       const delivery = this.deliveries.get(input.deliveryId);
@@ -545,6 +584,21 @@ export class MemoryBackendRepository implements BackendRepository {
       if (delivery.status === DeliveryStatus.COMPLETED) return clone(delivery);
       if (input.source === CompletionSource.SOLENOID_INFERRED && !input.q15RiskAccepted) return null;
       if (input.source === CompletionSource.DEVICE_EVENT) return null;
+      if (delivery.status === DeliveryStatus.ACCESS_GRANTED) {
+        assertDeliveryTransition(delivery.status, DeliveryStatus.DOOR_OPEN);
+        delivery.status = DeliveryStatus.DOOR_OPEN;
+        delivery.version += 1;
+      }
+      if (delivery.status === DeliveryStatus.DOOR_OPEN) {
+        assertDeliveryTransition(delivery.status, DeliveryStatus.FINISH_REQUESTED);
+        delivery.status = DeliveryStatus.FINISH_REQUESTED;
+        delivery.version += 1;
+      }
+      if (delivery.status === DeliveryStatus.FINISH_REQUESTED) {
+        assertDeliveryTransition(delivery.status, DeliveryStatus.WAITING_DOOR_CLOSE);
+        delivery.status = DeliveryStatus.WAITING_DOOR_CLOSE;
+        delivery.version += 1;
+      }
       assertDeliveryTransition(delivery.status, DeliveryStatus.COMPLETED);
 
       delivery.status = DeliveryStatus.COMPLETED;

@@ -84,6 +84,44 @@ static void publishAccessAck(const String& cmdId, const String& txId, bool accep
   mqtt.publish(MessageCodec::topicEvent(deviceId(), "events/access/ack"), payload, false, 1);
 }
 
+static void publishFinishRequest(const ScaleReading& reading) {
+  lastFinishRequestId = MessageCodec::newMessageId();
+  String payload = MessageCodec::buildFinishRequestEvent(deviceId(), activeTransactionId, lastFinishRequestId,
+    reading, actuatorInference.infer(lockController.actuatorState()));
+  bool sent = mqtt.publish(MessageCodec::topicEvent(deviceId(), "events/delivery/finish-request"), payload, false, 1);
+  if (sent) {
+    Diagnostics::info("finish", "finish request sent");
+    setState(DeviceState::WAITING_DOOR_CLOSE, "finish_requested");
+  } else {
+    Diagnostics::warn("finish", "finish request publish failed");
+    setState(DeviceState::RECOVERY_REQUIRED, "finish_publish_failed");
+  }
+}
+
+static void publishCompletionIfAllowed(const ScaleReading& reading) {
+  if (!physicalFlowEnabled()) {
+    Diagnostics::warn("completion", "completion blocked: physical gate/waiver not enabled");
+    setState(DeviceState::RECOVERY_REQUIRED, "completion_gate_blocked");
+    return;
+  }
+  const auto inferred = actuatorInference.infer(lockController.actuatorState());
+  if (inferred != ActuatorInferredDoorState::INFERRED_CLOSED) {
+    Diagnostics::warn("completion", "completion blocked: lock not inferred closed");
+    setState(DeviceState::RECOVERY_REQUIRED, "not_inferred_closed");
+    return;
+  }
+  String requestId = lastFinishRequestId.length() > 0 ? lastFinishRequestId : MessageCodec::newMessageId();
+  String payload = MessageCodec::buildDeliveryCompletedEvent(deviceId(), activeTransactionId, requestId, reading.weightGrams);
+  bool sent = mqtt.publish(MessageCodec::topicEvent(deviceId(), "events/delivery/completed"), payload, false, 1);
+  if (!sent) {
+    Diagnostics::warn("completion", "completed event publish failed");
+    setState(DeviceState::RECOVERY_REQUIRED, "completion_publish_failed");
+    return;
+  }
+  Diagnostics::info("completion", "completion sent (SOLENOID_INFERRED, door UNKNOWN)");
+  setState(DeviceState::COMPLETED, "completion_sent");
+}
+
 static void publishCalibrationResult(const String& txId, const String& requestId, const char* status,
                                      float factor, const char* message) {
   String payload = MessageCodec::buildCalibrationResultEvent(deviceId(), txId, requestId, status,
@@ -103,11 +141,15 @@ static bool ensureClock() {
   return false;
 }
 
+static bool physicalFlowEnabled() {
+  return SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW && SMARTBOX_Q15_RISK_ACCEPTED && SMARTBOX_FLYBACK_INSTALLED;
+}
+
 static bool canAcceptUnlock() {
   if (!syncCompleted) return false;
   if (state != DeviceState::IDLE_LOCKED && state != DeviceState::OTP_VERIFYING) return false;
-  if (doorSensor.state() != DoorState::UNKNOWN) return false; // no reed; unknown expected
   if (loadCell.isOverload()) return false;
+  if (loadCell.reading().state == ScaleState::FAULT) return false;
   return true;
 }
 
@@ -149,17 +191,24 @@ static void handleCommand(const String& topic, const String& payload) {
       publishAccessAck(cmd.commandId, cmd.transactionId, false, "device_not_ready");
       return;
     }
+    if (!physicalFlowEnabled()) {
+      storage.markProcessedCommand(cmd.commandId);
+      Diagnostics::warn("gate", "physical flow blocked (waiver/flyback/build gate)");
+      publishAccessAck(cmd.commandId, cmd.transactionId, false, "physical_gate_blocked");
+      return;
+    }
     storage.markProcessedCommand(cmd.commandId);
     activeTransactionId = cmd.transactionId;
     activeCommandId = cmd.commandId;
     setState(DeviceState::UNLOCKING, "access_grant");
-    // Phase 2 safety: do not physically energize solenoid in normal flow.
-    bool unlocked = lockController.unlock("grant_mock_phase2");
-    (void)unlocked;
-    publishAccessAck(cmd.commandId, cmd.transactionId, true, "accepted_mock_phase2_no_physical_unlock");
+    bool unlocked = lockController.unlock("grant_unlock");
+    publishAccessAck(cmd.commandId, cmd.transactionId, unlocked, unlocked ? "unlock_applied" : "unlock_blocked");
     publishDoorAndActuator();
-    // Move to waiting door open as FSM trace; physical opening is not sensed (Q15=C).
-    setState(DeviceState::WAITING_DOOR_OPEN, "awaiting_physical_flow_phase4");
+    if (unlocked) {
+      setState(DeviceState::WAITING_DOOR_OPEN, "unlock_window");
+    } else {
+      setState(DeviceState::RECOVERY_REQUIRED, "unlock_failed");
+    }
     return;
   }
 
@@ -174,13 +223,26 @@ static void handleCommand(const String& topic, const String& payload) {
 
   if (cmd.type == "delivery.finish-result") {
     storage.markProcessedCommand(cmd.commandId);
-    // Finish result is accepted by backend contract; in Phase 2 we only log state.
-    Diagnostics::info("cmd", "finish-result received");
-    // Q15=C completion flow is gated to Phase 4/waiver+physical gate.
-    if (SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW && SMARTBOX_Q15_RISK_ACCEPTED) {
-      // Future gated path: would lock and emit completed event.
+    if (cmd.requestId.length() > 0 && lastFinishRequestId.length() > 0 && cmd.requestId != lastFinishRequestId) {
+      Diagnostics::warn("cmd", "finish-result requestId mismatch");
+      return;
+    }
+    if (!cmd.accepted) {
+      Diagnostics::warn("cmd", "finish-result rejected by backend");
+      setState(DeviceState::PACKAGE_LOADING, "finish_rejected");
+      return;
+    }
+    Diagnostics::info("cmd", "finish-result accepted");
+    setState(DeviceState::WAITING_DOOR_CLOSE, "finish_result_accepted");
+    // lock is applied after operator closes door and presses finish flow settles;
+    // actual completion is emitted only after LOCK is applied and inferred closed.
+    lockController.lock("finish_accepted_lock");
+    publishDoorAndActuator();
+    if (lockController.actuatorState() == ActuatorCommandState::LOCK_COMMAND_APPLIED) {
+      publishCompletionIfAllowed(loadCell.reading());
     } else {
-      setState(DeviceState::WAITING_DOOR_CLOSE, "finish_result_ack_phase2");
+      Diagnostics::warn("lock", "lock not applied after finish");
+      setState(DeviceState::RECOVERY_REQUIRED, "lock_not_applied");
     }
     return;
   }
@@ -307,19 +369,7 @@ static void handleFinishCheck() {
     setState(DeviceState::PACKAGE_LOADING, "over_capacity");
     return;
   }
-
-  lastFinishRequestId = MessageCodec::newMessageId();
-  String payload = MessageCodec::buildFinishRequestEvent(deviceId(), activeTransactionId, lastFinishRequestId,
-    reading, actuatorInference.infer(lockController.actuatorState()));
-  bool sent = mqtt.publish(MessageCodec::topicEvent(deviceId(), "events/delivery/finish-request"), payload, false, 1);
-  if (sent) {
-    Diagnostics::info("finish", "finish request sent");
-    // Backend decides final completion; device waits.
-    setState(DeviceState::WAITING_DOOR_CLOSE, "finish_requested");
-  } else {
-    Diagnostics::warn("finish", "finish request publish failed");
-    setState(DeviceState::RECOVERY_REQUIRED, "finish_publish_failed");
-  }
+  publishFinishRequest(reading);
 }
 
 void setup() {
@@ -389,13 +439,25 @@ void loop() {
     publishScale();
   }
 
-  // Safety: never keep transactional unlock path active in Phase 2.
   if (state == DeviceState::UNLOCKING && (now - stateEnteredMs > 1000)) {
-    setState(DeviceState::WAITING_DOOR_OPEN, "phase2_mock_unlock");
+    if (lockController.isEnergized()) {
+      setState(DeviceState::WAITING_DOOR_OPEN, "unlock_window");
+    } else {
+      setState(DeviceState::RECOVERY_REQUIRED, "unlock_not_active");
+    }
   }
   if (state == DeviceState::WAITING_DOOR_OPEN && (now - stateEnteredMs > SMARTBOX_UNLOCK_WINDOW_SEC * 1000UL)) {
-    // No door sensor; cannot confirm. Move to recovery-required rather than claiming closed.
+    // No reed sensor; do not claim closed. Require recovery/admin action.
+    lockController.lock("unlock_window_timeout");
+    publishDoorAndActuator();
     setState(DeviceState::RECOVERY_REQUIRED, "unlock_window_timeout_no_door_sensor");
+  }
+  if (state == DeviceState::COMPLETED && (now - stateEnteredMs > 5000)) {
+    activeTransactionId = "";
+    activeCommandId = "";
+    lastFinishRequestId = "";
+    syncCompleted = mqtt.connected();
+    setState(DeviceState::IDLE_LOCKED, "ready_next");
   }
 
   delay(10);

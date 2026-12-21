@@ -332,6 +332,13 @@ export interface BackendRepository {
   createDelivery(input: CreateDeliveryInput): Promise<DeliveryRecord>;
   verifyOtp(input: VerifyOtpInput): Promise<VerifyOtpResult>;
   cancelDelivery(input: CancelDeliveryInput): Promise<DeliveryRecord | null>;
+  markFinishFlow(input: {
+    deliveryId: string;
+    requestId: string;
+    finalWeightGrams: number;
+    actuatorInferredDoorState: ActuatorInferredDoorState;
+    now: IsoTimestamp;
+  }): Promise<DeliveryRecord | null>;
   completeDelivery(input: CompleteDeliveryInput): Promise<DeliveryRecord | null>;
   manualCompleteDelivery(input: ManualCompleteInput): Promise<DeliveryRecord | null>;
 

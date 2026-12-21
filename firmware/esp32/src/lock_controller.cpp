@@ -22,9 +22,9 @@ void LockController::applyHardwareLock() {
 }
 
 void LockController::applyHardwareUnlock() {
-  // Safety gate: Phase 2 does not energize solenoid in transactional flow.
-#if !(SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW && SMARTBOX_Q15_RISK_ACCEPTED)
-  Diagnostics::warn("lock", "unlock blocked by safety gate (Phase2/mock only)");
+  // Safety gate: physical unlock requires waiver + flyback installed + explicit build gate.
+#if !(SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW && SMARTBOX_Q15_RISK_ACCEPTED && SMARTBOX_FLYBACK_INSTALLED)
+  Diagnostics::warn("lock", "unlock blocked by safety gate (waiver/flyback/build)");
   applyHardwareLock();
   actuatorState_ = ActuatorCommandState::LOCK_COMMAND_APPLIED;
   inferredDoorState_ = ActuatorInferredDoorState::INFERRED_CLOSED;
@@ -55,7 +55,7 @@ void LockController::lock(const char* reason) {
 
 bool LockController::unlock(const char* reason) {
   // Extra guard: never unlock unless explicitly enabled for gated physical tests.
-  if (!(SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW && SMARTBOX_Q15_RISK_ACCEPTED)) {
+  if (!(SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW && SMARTBOX_Q15_RISK_ACCEPTED && SMARTBOX_FLYBACK_INSTALLED)) {
     Diagnostics::warn("lock", "unlock request ignored; safety gate active");
     lock("safety_gate_forced_lock");
     return false;

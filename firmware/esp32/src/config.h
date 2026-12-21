@@ -3,7 +3,7 @@
 // Smart Package Box - firmware config (Phase 2 foundation)
 // Copy values via build flags/local config for real devices. No secrets in git.
 
-#define SMARTBOX_FIRMWARE_VERSION "0.2.0-phase2"
+#define SMARTBOX_FIRMWARE_VERSION "0.4.0-phase4"
 
 // Wi-Fi (provisioning/NVS should override in production)
 #ifndef SMARTBOX_WIFI_SSID
@@ -90,8 +90,17 @@
 #endif
 
 // Safety gates
+// Physical actuation is allowed only when waiver is accepted, flyback protection is installed,
+// and the build explicitly enables the physical unlock flow.
+#ifndef SMARTBOX_Q15_RISK_ACCEPTED
 #define SMARTBOX_Q15_RISK_ACCEPTED 0
+#endif
+#ifndef SMARTBOX_FLYBACK_INSTALLED
+#define SMARTBOX_FLYBACK_INSTALLED 0
+#endif
+#ifndef SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW
 #define SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW 0
+#endif
 
 // TLS root CA (replace with the CA that signs mqtt.wahidaziz.space).
 // Example: ISRG Root X1 for Let's Encrypt. Keep verification enabled.

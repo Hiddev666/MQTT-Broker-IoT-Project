@@ -78,7 +78,7 @@ Implemented Phase 5 owner dashboard (`apps/web`) as a same-origin React/Vite SPA
 
 - Inspected running stack: postgres/mosquitto/api/mqtt-worker healthy on loopback; host cloudflared service active (token-based).
 - Deployed by pulling `main` in `/opt/smart-package-box` and rebuilding/restarting compose services with `docker compose up -d --build`.
-- Production HEAD after final deploy: `30f2c60 fix: keep default CSP directives while disabling HTTPS upgrade`.
+- Production HEAD after final deploy: `b50f7eb fix: make owner env credentials authoritative in prisma seed`.
 - Post-deploy smoke evidence (all verified over SSH against `http://127.0.0.1:3000`):
   - `GET /healthz` → `{"status":"ok","service":"api"}`; `GET /readyz` → `{"ready":true,"database":true,"broker":true}`.
   - `GET /` → 200 `text/html`, title "Smart Package Box — Dashboard Owner"; JS/CSS assets → 200 with correct content types; SPA route `/deliveries/active` → 200 (fallback works).
@@ -100,4 +100,5 @@ Implemented Phase 5 owner dashboard (`apps/web`) as a same-origin React/Vite SPA
 
 - WhatsApp/Baileys integration remains Phase 6; dashboard shows placeholder/disconnected status and queue from DB outbox.
 - Public domain routing for `smartbox.wahidaziz.space` depends on an externally managed Cloudflare tunnel route to `http://127.0.0.1:3000`; the tunnel is token-managed on the host and was not modified in this phase. Reachability from inside the production host was not confirmed (`curl https://smartbox.wahidaziz.space/healthz` returned 000 during checks), so public-URL verification remains a follow-up.
+- Owner credentials are sourced from `/opt/smart-package-box/.env` (`OWNER_EMAIL`, `OWNER_PASSWORD`) and applied by `prisma/seed.ts` on every API start. The seed now updates the existing owner's email/passwordHash, so changing those values and restarting compose takes effect; previously `upsert(..., update: {})` left the old password hash intact.
 - Physical acceptance remains pending (hardware/solenoid/flyback gate). Phase 5 does not change physical safety gates.

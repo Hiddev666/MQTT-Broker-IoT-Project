@@ -131,10 +131,9 @@ export function createApiApp(options: CreateApiAppOptions): Express {
   app.use(
     helmet({
       contentSecurityPolicy: {
-        // Keep only the explicitly listed directives: Helmet's defaults add
-        // `upgrade-insecure-requests`, which breaks plain-HTTP LAN access by
-        // forcing the SPA's own JS/CSS requests to HTTPS.
-        useDefaults: false,
+        // Disable only Helmet's `upgrade-insecure-requests` default: it forces
+        // the SPA's own JS/CSS requests to HTTPS and breaks plain-HTTP LAN
+        // access. Other default directives remain in place.
         directives: {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
@@ -144,6 +143,7 @@ export function createApiApp(options: CreateApiAppOptions): Express {
           fontSrc: ["'self'", 'data:'],
           objectSrc: ["'none'"],
           frameAncestors: ["'none'"],
+          upgradeInsecureRequests: null,
         },
       },
     }),

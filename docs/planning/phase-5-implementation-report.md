@@ -78,7 +78,7 @@ Implemented Phase 5 owner dashboard (`apps/web`) as a same-origin React/Vite SPA
 
 - Inspected running stack: postgres/mosquitto/api/mqtt-worker healthy on loopback; host cloudflared service active (token-based).
 - Deployed by pulling `main` in `/opt/smart-package-box` and rebuilding/restarting compose services with `docker compose up -d --build`.
-- Production HEAD after final deploy: `6ef59cc fix: expose dashboard on LAN port 3000 and support HTTP session cookies`.
+- Production HEAD after final deploy: `30f2c60 fix: keep default CSP directives while disabling HTTPS upgrade`.
 - Post-deploy smoke evidence (all verified over SSH against `http://127.0.0.1:3000`):
   - `GET /healthz` → `{"status":"ok","service":"api"}`; `GET /readyz` → `{"ready":true,"database":true,"broker":true}`.
   - `GET /` → 200 `text/html`, title "Smart Package Box — Dashboard Owner"; JS/CSS assets → 200 with correct content types; SPA route `/deliveries/active` → 200 (fallback works).
@@ -94,6 +94,7 @@ Implemented Phase 5 owner dashboard (`apps/web`) as a same-origin React/Vite SPA
   - Login over plain HTTP → 200; `Set-Cookie` has `HttpOnly; SameSite=Strict` and no `Secure` flag; `GET /api/v1/auth/me` with the cookie → 200.
   - Simulated HTTPS (`X-Forwarded-Proto: https`) → `Set-Cookie` includes `Secure`, so tunnel/HTTPS clients remain protected.
   - CORS with `Origin: http://192.168.10.162:3000` → reflected `Access-Control-Allow-Origin` + `Allow-Credentials: true`.
+  - Blank-page issue on first LAN attempt was traced to Helmet's default `upgrade-insecure-requests` CSP directive, which forced the SPA's own JS/CSS requests to HTTPS. It is now explicitly disabled; final CSP keeps all other Helmet defaults and no longer contains `upgrade-insecure-requests`. JS/CSS assets return 200 over plain HTTP.
 
 ## Notes / follow-ups
 

@@ -240,7 +240,7 @@ export function DeviceDetailPage({ deviceCodeParam }: DeviceDetailPageProps) {
               <div className="kv-item">
                 <div className="kv-label">Tombol Keypad</div>
                 <div className="kv-value">A = Finish · B/C/D = No-op</div>
-                <div className="kv-note">Tidak ada remote unlock dari dashboard.</div>
+                <div className="kv-note">Remote unlock hanya untuk uji komponen di menu Component Testing.</div>
               </div>
             </div>
           </div>

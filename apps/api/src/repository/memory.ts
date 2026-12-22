@@ -30,6 +30,7 @@ import type {
   DeliveryRecord,
   DeviceEventRecord,
   DeviceRecord,
+  EnqueueActuatorTestInput,
   EnqueueCalibrationInput,
   ListPageInput,
   ManualCompleteInput,
@@ -816,6 +817,59 @@ export class MemoryBackendRepository implements BackendRepository {
             requestId: input.requestId,
             action: input.action === 'TARE' ? 'TARE' : 'SET_CALIBRATION_FACTOR',
             ...(input.calibrationFactor !== null ? { calibrationFactor: input.calibrationFactor } : {}),
+          },
+        },
+      });
+
+      this.appendAuditSync({
+        action: input.audit.action,
+        actorUserId: input.actorUserId,
+        deliveryId: null,
+        deviceId: device.id,
+        details: input.audit.details,
+        createdAt: input.now,
+      });
+      return command;
+    });
+  }
+
+  async enqueueActuatorTestCommand(input: EnqueueActuatorTestInput): Promise<CommandOutboxRecord> {
+    return this.exclusive(() => {
+      const device = this.devices.get(input.deviceId);
+      if (!device || !device.active) {
+        throw Errors.conflict('DEVICE_NOT_FOUND', 'Device is not registered or inactive');
+      }
+      if (device.connection !== 'online') {
+        throw Errors.conflict('DEVICE_OFFLINE', 'Component testing requires an online device');
+      }
+      if (
+        [...this.deliveries.values()].some(
+          (delivery) => delivery.deviceId === device.id && isActiveDeliveryStatus(delivery.status),
+        )
+      ) {
+        throw Errors.conflict('DEVICE_BUSY', 'Component testing requires an idle device');
+      }
+
+      const command = this.createCommand({
+        deviceId: device.id,
+        deliveryId: null,
+        requestId: input.requestId,
+        type: 'maintenance.actuator-test',
+        expiresAt: input.expiresAt,
+        now: input.now,
+        payload: {
+          schemaVersion: SCHEMA_VERSION,
+          messageId: input.messageId,
+          deviceId: device.id,
+          transactionId: null,
+          sentAt: input.now,
+          type: 'maintenance.actuator-test',
+          commandId: input.commandId,
+          expiresAt: input.expiresAt,
+          data: {
+            requestId: input.requestId,
+            action: input.action,
+            ...(input.reason ? { reason: input.reason } : {}),
           },
         },
       });

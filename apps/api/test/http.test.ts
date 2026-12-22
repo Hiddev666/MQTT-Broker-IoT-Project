@@ -32,6 +32,15 @@ function authenticatedPost(agent: LoggedAgent['agent'], csrfToken: string, path:
   return agent.post(path).set('x-csrf-token', csrfToken);
 }
 
+async function markDeviceOnline(
+  repository: Awaited<ReturnType<typeof testRepository>>,
+  deviceCode = 'spb-001',
+): Promise<void> {
+  const device = await repository.findDeviceByCode(deviceCode);
+  if (!device) throw new Error(`Device ${deviceCode} not found`);
+  await repository.updateDeviceState({ deviceId: device.id, receivedAt: new Date().toISOString(), connection: 'online' });
+}
+
 describe('Phase 3 API', () => {
   it('exposes liveness and readiness without authentication', async () => {
     const repository = await testRepository();
@@ -197,6 +206,76 @@ describe('Phase 3 API', () => {
     expect(repository.listAuditLogs().some((entry) => entry.action === 'CALIBRATION_TARE')).toBe(true);
   });
 
+  it('enqueues component testing LOCK/UNLOCK commands for the owner and audits them', async () => {
+    const repository = await testRepository();
+    await markDeviceOnline(repository);
+    const app = createApiApp({
+      repository,
+      config: testConfig({ ACTUATOR_TEST_VIA_DASHBOARD: true }),
+      brokerCheck: async () => true,
+    });
+    const logged = await loginAgent(app);
+
+    const locked = await authenticatedPost(
+      logged.agent,
+      logged.csrfToken,
+      '/api/v1/devices/spb-001/actuator-test',
+    )
+      .send({ action: 'LOCK', confirmActuatorTest: true, reason: 'uji bench lock' })
+      .expect(200);
+    expect(locked.body.data.action).toBe('LOCK');
+    expect(locked.body.data.device.doorState).toBe('UNKNOWN');
+    expect(locked.body.data.device.lockVerified).toBe(false);
+
+    const unlocked = await authenticatedPost(
+      logged.agent,
+      logged.csrfToken,
+      '/api/v1/devices/spb-001/actuator-test',
+    )
+      .send({ action: 'UNLOCK', confirmActuatorTest: true })
+      .expect(200);
+    expect(unlocked.body.data.action).toBe('UNLOCK');
+
+    const commands = repository.listCommandOutbox();
+    expect(commands).toHaveLength(2);
+    expect(commands[0]?.topic).toBe('smartbox/v1/spb-001/commands/maintenance/actuator-test');
+    expect(commands[0]?.payload.type).toBe('maintenance.actuator-test');
+    expect(commands[0]?.qos).toBe(1);
+    expect(commands[0]?.retained).toBe(false);
+    expect(commands[0]?.payload.data).toMatchObject({ action: 'LOCK', reason: 'uji bench lock' });
+    expect(commands[1]?.payload.data).toMatchObject({ action: 'UNLOCK' });
+    expect(repository.listAuditLogs().filter((entry) => entry.action === 'ACTUATOR_TEST')).toHaveLength(2);
+  });
+
+  it('requires explicit confirmation and the server feature flag for component testing', async () => {
+    const repository = await testRepository();
+    const disabledApp = createApiApp({ repository, config: testConfig(), brokerCheck: async () => true });
+    const disabledLogged = await loginAgent(disabledApp);
+    const disabledResponse = await authenticatedPost(
+      disabledLogged.agent,
+      disabledLogged.csrfToken,
+      '/api/v1/devices/spb-001/actuator-test',
+    )
+      .send({ action: 'LOCK', confirmActuatorTest: true })
+      .expect(403);
+    expect(disabledResponse.body.error.message).toContain('disabled');
+
+    const enabledApp = createApiApp({
+      repository,
+      config: testConfig({ ACTUATOR_TEST_VIA_DASHBOARD: true }),
+      brokerCheck: async () => true,
+    });
+    const enabledLogged = await loginAgent(enabledApp);
+    await authenticatedPost(
+      enabledLogged.agent,
+      enabledLogged.csrfToken,
+      '/api/v1/devices/spb-001/actuator-test',
+    )
+      .send({ action: 'UNLOCK' })
+      .expect(400);
+    expect(repository.listCommandOutbox()).toHaveLength(0);
+  });
+
   it('rejects manual completion without the explicit confirmation flag', async () => {
     const repository = await testRepository();
     const app = createApiApp({ repository, config: testConfig(), brokerCheck: async () => true });
@@ -290,6 +369,30 @@ describe('Phase 3 API', () => {
       '/api/v1/devices/spb-001/calibration/tare',
     )
       .send({ confirmBoxEmpty: true })
+      .expect(409);
+    expect(response.body.error.code).toBe('DEVICE_BUSY');
+    expect(repository.listCommandOutbox()).toHaveLength(0);
+  });
+
+  it('rejects component testing while a delivery is active', async () => {
+    const repository = await testRepository();
+    await markDeviceOnline(repository);
+    const app = createApiApp({
+      repository,
+      config: testConfig({ ACTUATOR_TEST_VIA_DASHBOARD: true }),
+      brokerCheck: async () => true,
+    });
+    const logged = await loginAgent(app);
+    await authenticatedPost(logged.agent, logged.csrfToken, '/api/v1/deliveries')
+      .send({ deviceId: 'spb-001' })
+      .expect(201);
+
+    const response = await authenticatedPost(
+      logged.agent,
+      logged.csrfToken,
+      '/api/v1/devices/spb-001/actuator-test',
+    )
+      .send({ action: 'UNLOCK', confirmActuatorTest: true })
       .expect(409);
     expect(response.body.error.code).toBe('DEVICE_BUSY');
     expect(repository.listCommandOutbox()).toHaveLength(0);

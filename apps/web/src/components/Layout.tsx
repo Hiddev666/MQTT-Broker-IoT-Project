@@ -10,6 +10,7 @@ import {
   Menu,
   MessageCircle,
   Settings,
+  Wrench,
   X,
 } from 'lucide-react';
 import type { AuthUser } from '../lib/api.ts';
@@ -64,6 +65,12 @@ const SYSTEM_ITEMS: NavItem[] = [
     label: 'Device & Kalibrasi',
     icon: Cpu,
     match: (p) => p === '/devices' || p.startsWith('/devices/'),
+  },
+  {
+    to: '/component-testing',
+    label: 'Component Testing',
+    icon: Wrench,
+    match: (p) => p === '/component-testing',
   },
   {
     to: '/whatsapp',

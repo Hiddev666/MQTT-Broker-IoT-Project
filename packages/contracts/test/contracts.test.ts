@@ -5,6 +5,7 @@ import {
   DeliveryStatus,
   NotificationPurpose,
   SCHEMA_VERSION,
+  actuatorTestRequestSchema,
   createDeliveryRequestSchema,
   deviceTopic,
   effectiveStatus,
@@ -48,6 +49,25 @@ describe('Phase 0 contracts', () => {
     });
     expect(() => deviceTopic('../admin', 'status')).toThrow();
     expect(() => parseDeviceTopic('other/v1/spb-001/status')).toThrow();
+  });
+
+  it('validates component testing commands and explicit confirmation', () => {
+    const command = {
+      ...envelope,
+      transactionId: null,
+      type: 'maintenance.actuator-test',
+      commandId: UUID_B,
+      expiresAt: '2026-12-20T00:00:15.000Z',
+      data: { requestId: UUID_A, action: 'LOCK', reason: 'bench test' },
+    };
+    expect(parseMqttCommand(command).type).toBe('maintenance.actuator-test');
+    expect(parseMqttCommand({ ...command, data: { ...command.data, action: 'UNLOCK' } }).type).toBe(
+      'maintenance.actuator-test',
+    );
+    expect(() => parseMqttCommand({ ...command, data: { ...command.data, action: 'TOGGLE' } })).toThrow();
+    expect(actuatorTestRequestSchema.safeParse({ action: 'UNLOCK', confirmActuatorTest: true }).success).toBe(true);
+    expect(actuatorTestRequestSchema.safeParse({ action: 'UNLOCK' }).success).toBe(false);
+    expect(actuatorTestRequestSchema.safeParse({ action: 'UNLOCK', confirmActuatorTest: false }).success).toBe(false);
   });
 
   it('validates actuator inference events without claiming door state or lock verification', () => {

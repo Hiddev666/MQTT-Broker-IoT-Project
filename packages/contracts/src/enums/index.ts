@@ -177,10 +177,11 @@ export const DeviceState = {
   MAINTENANCE: 'MAINTENANCE',
 } as const;
 
-export const commandActions = ['UNLOCK', 'TARE', 'SET_CALIBRATION_FACTOR'] as const;
+export const commandActions = ['UNLOCK', 'LOCK', 'TARE', 'SET_CALIBRATION_FACTOR'] as const;
 export type CommandAction = (typeof commandActions)[number];
 export const CommandAction = {
   UNLOCK: 'UNLOCK',
+  LOCK: 'LOCK',
   TARE: 'TARE',
   SET_CALIBRATION_FACTOR: 'SET_CALIBRATION_FACTOR',
 } as const;
@@ -208,6 +209,7 @@ export const auditActions = [
   'CALIBRATION_TARE',
   'CALIBRATION_FACTOR',
   'MANUAL_COMPLETE',
+  'ACTUATOR_TEST',
   'WA_PAIRING',
   'NOTIFICATION_RETRY',
 ] as const;
@@ -221,6 +223,7 @@ export const AuditAction = {
   CALIBRATION_TARE: 'CALIBRATION_TARE',
   CALIBRATION_FACTOR: 'CALIBRATION_FACTOR',
   MANUAL_COMPLETE: 'MANUAL_COMPLETE',
+  ACTUATOR_TEST: 'ACTUATOR_TEST',
   WA_PAIRING: 'WA_PAIRING',
   NOTIFICATION_RETRY: 'NOTIFICATION_RETRY',
 } as const;

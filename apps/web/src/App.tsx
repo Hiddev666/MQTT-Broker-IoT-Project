@@ -9,6 +9,7 @@ import { ActiveDeliveryPage } from './pages/ActiveDelivery.tsx';
 import { DeliveryHistoryPage } from './pages/DeliveryHistory.tsx';
 import { DeliveryDetailPage } from './pages/DeliveryDetail.tsx';
 import { DeviceDetailPage } from './pages/DeviceDetail.tsx';
+import { ComponentTestingPage } from './pages/ComponentTestingPage.tsx';
 import { WhatsAppStatusPage } from './pages/WhatsAppStatus.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 
@@ -91,6 +92,8 @@ export function App() {
     page = <DeliveryHistoryPage />;
   } else if (pathname === '/devices') {
     page = <DeviceDetailPage />;
+  } else if (pathname === '/component-testing') {
+    page = <ComponentTestingPage />;
   } else if (pathname === '/whatsapp') {
     page = <WhatsAppStatusPage />;
   } else if (pathname === '/settings') {

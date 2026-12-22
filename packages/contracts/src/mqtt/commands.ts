@@ -54,12 +54,21 @@ const calibrationDataSchema = z
     message: 'SET_CALIBRATION_FACTOR requires calibrationFactor',
   });
 
+const actuatorTestDataSchema = z
+  .object({
+    requestId: uuidSchema,
+    action: z.enum(['LOCK', 'UNLOCK']),
+    reason: z.string().max(160).optional(),
+  })
+  .strict();
+
 export const commandTypes = [
   'access.grant',
   'access.reject',
   'delivery.finish-result',
   'sync.response',
   'maintenance.calibration',
+  'maintenance.actuator-test',
 ] as const;
 
 export type CommandType = (typeof commandTypes)[number];
@@ -73,6 +82,7 @@ export const commandTopicSuffix: Readonly<Record<CommandType, TopicSuffix>> = {
   'delivery.finish-result': 'commands/delivery/finish-result',
   'sync.response': 'commands/sync/response',
   'maintenance.calibration': 'commands/maintenance/calibration',
+  'maintenance.actuator-test': 'commands/maintenance/actuator-test',
 };
 
 export const mqttCommandSchema = z.discriminatedUnion('type', [
@@ -95,6 +105,10 @@ export const mqttCommandSchema = z.discriminatedUnion('type', [
   mqttCommandBaseSchema.extend({
     type: z.literal('maintenance.calibration'),
     data: calibrationDataSchema,
+  }),
+  mqttCommandBaseSchema.extend({
+    type: z.literal('maintenance.actuator-test'),
+    data: actuatorTestDataSchema,
   }),
 ]);
 

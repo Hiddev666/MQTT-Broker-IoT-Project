@@ -1,0 +1,5 @@
+-- AlterEnum
+ALTER TYPE "CommandType" ADD VALUE 'MAINTENANCE_ACTUATOR_TEST';
+
+-- AlterEnum
+ALTER TYPE "AuditAction" ADD VALUE 'ACTUATOR_TEST';

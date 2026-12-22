@@ -273,6 +273,22 @@ export interface EnqueueCalibrationInput {
   };
 }
 
+export interface EnqueueActuatorTestInput {
+  deviceId: string;
+  requestId: string;
+  commandId: string;
+  messageId: string;
+  action: 'LOCK' | 'UNLOCK';
+  reason: string | null;
+  expiresAt: IsoTimestamp;
+  now: IsoTimestamp;
+  actorUserId: string;
+  audit: {
+    action: 'ACTUATOR_TEST';
+    details: Record<string, unknown>;
+  };
+}
+
 export interface UpdateDeviceStateInput {
   deviceId: string;
   receivedAt: IsoTimestamp;
@@ -353,6 +369,7 @@ export interface BackendRepository {
   retryNotification(input: RetryNotificationInput): Promise<NotificationRecord | null>;
 
   enqueueCalibrationCommand(input: EnqueueCalibrationInput): Promise<CommandOutboxRecord>;
+  enqueueActuatorTestCommand(input: EnqueueActuatorTestInput): Promise<CommandOutboxRecord>;
   enqueueCommand(input: {
     command: MqttCommand;
     deviceId: string;

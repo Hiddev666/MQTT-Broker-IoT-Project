@@ -98,6 +98,15 @@ export interface DeviceDto {
   lastHealthAt: string | null;
 }
 
+export interface ActuatorTestResponse {
+  device: DeviceDto;
+  commandId: string;
+  requestId: string;
+  action: 'LOCK' | 'UNLOCK';
+  expiresAt: string;
+  safetyNote: string;
+}
+
 export interface NotificationDto {
   id: string;
   deliveryId: string;
@@ -136,6 +145,7 @@ export interface SettingsResponse {
   q15RiskAccepted: boolean;
   courierOtpEnabled: boolean;
   calibrationViaDashboard: boolean;
+  actuatorTestViaDashboard: boolean;
   flybackInstalled: boolean;
   mqttWsPath: string;
   finishKey: string;
@@ -292,6 +302,26 @@ export const api = {
       method: 'POST',
       body: { calibrationFactor, confirmCalibration: true },
     });
+    return res.data;
+  },
+
+  async testActuator(
+    idOrCode: string,
+    action: 'LOCK' | 'UNLOCK',
+    reason?: string,
+  ): Promise<ActuatorTestResponse> {
+    const trimmed = reason?.trim();
+    const res = await request<ActuatorTestResponse>(
+      `/api/v1/devices/${encodeURIComponent(idOrCode)}/actuator-test`,
+      {
+        method: 'POST',
+        body: {
+          action,
+          confirmActuatorTest: true,
+          ...(trimmed ? { reason: trimmed } : {}),
+        },
+      },
+    );
     return res.data;
   },
 

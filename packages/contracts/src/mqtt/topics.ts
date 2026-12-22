@@ -17,6 +17,7 @@ export const topicSuffixes = [
   'commands/sync/request',
   'commands/sync/response',
   'commands/maintenance/calibration',
+  'commands/maintenance/actuator-test',
   'events/maintenance/calibration-result',
   'status',
 ] as const;
@@ -55,6 +56,7 @@ export const TOPIC_METADATA: Readonly<Record<TopicSuffix, TopicMetadata>> = {
   'commands/sync/request': { qos: 1, retained: false, direction: 'device-to-backend' },
   'commands/sync/response': { qos: 1, retained: false, direction: 'backend-to-device' },
   'commands/maintenance/calibration': { qos: 1, retained: false, direction: 'backend-to-device' },
+  'commands/maintenance/actuator-test': { qos: 1, retained: false, direction: 'backend-to-device' },
   'events/maintenance/calibration-result': { qos: 1, retained: false, direction: 'device-to-backend' },
   status: { qos: 1, retained: true, direction: 'device-status' },
 };

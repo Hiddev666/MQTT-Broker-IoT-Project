@@ -13,6 +13,16 @@ import type { BackendRepository, DeviceRecord } from '../types.js';
 import type { AuthenticatedPrincipal } from './auth.js';
 
 const CALIBRATION_EXPIRY_MS = 30_000;
+const ACTUATOR_TEST_EXPIRY_MS = 15_000;
+
+export interface ActuatorTestResponse {
+  device: DeviceDto;
+  commandId: string;
+  requestId: string;
+  action: 'LOCK' | 'UNLOCK';
+  expiresAt: string;
+  safetyNote: string;
+}
 
 export interface DeviceDto {
   id: string;
@@ -82,6 +92,12 @@ export class DeviceService {
     }
   }
 
+  private assertActuatorTestAllowed(): void {
+    if (!this.config.actuatorTestViaDashboard) {
+      throw Errors.forbidden('Dashboard actuator test is disabled');
+    }
+  }
+
   async tare(principal: AuthenticatedPrincipal, idOrCode: string): Promise<DeviceDto> {
     this.assertCalibrationAllowed();
     const device = await this.resolve(idOrCode);
@@ -131,5 +147,52 @@ export class DeviceService {
       },
     });
     return this.get(device.deviceCode);
+  }
+
+  async testActuator(
+    principal: AuthenticatedPrincipal,
+    idOrCode: string,
+    action: 'LOCK' | 'UNLOCK',
+    reason: string | null,
+  ): Promise<ActuatorTestResponse> {
+    this.assertActuatorTestAllowed();
+    const device = await this.resolve(idOrCode);
+    const requestId = uuid();
+    const commandId = uuid();
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + ACTUATOR_TEST_EXPIRY_MS).toISOString();
+    const command = await this.repository.enqueueActuatorTestCommand({
+      deviceId: device.id,
+      requestId,
+      commandId,
+      messageId: uuid(),
+      action,
+      reason,
+      expiresAt,
+      now: now.toISOString(),
+      actorUserId: principal.user.id,
+      audit: {
+        action: AuditAction.ACTUATOR_TEST,
+        details: {
+          deviceCode: device.deviceCode,
+          requestId,
+          commandId,
+          action,
+          ...(reason ? { reason } : {}),
+          doorState: DoorState.UNKNOWN,
+          lockVerified: false,
+          inferredOnly: true,
+        },
+      },
+    });
+    return {
+      device: toDeviceDto(device),
+      commandId: command.commandId,
+      requestId,
+      action,
+      expiresAt,
+      safetyNote:
+        'Perintah bersifat non-retained (QoS 1) dan berlaku 15 detik. Tanpa sensor reed switch, doorState tetap UNKNOWN dan lockVerified=false; verifikasi posisi solenoid secara fisik.',
+    };
   }
 }

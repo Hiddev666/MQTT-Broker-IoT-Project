@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
+  actuatorTestRequestSchema,
   calibrationFactorRequestSchema,
   calibrationTareRequestSchema,
   createDeliveryRequestSchema,
@@ -414,6 +415,28 @@ export function createApiApp(options: CreateApiAppOptions): Express {
     }),
   );
 
+  app.post(
+    '/api/v1/devices/:id/actuator-test',
+    requireAuth(authService),
+    validateBody(actuatorTestRequestSchema),
+    asyncRoute(async (req, res) => {
+      const body = req.body as { action: 'LOCK' | 'UNLOCK'; reason?: string };
+      const result = await deviceService.testActuator(
+        getPrincipal(req),
+        String(req.params.id),
+        body.action,
+        body.reason ?? null,
+      );
+      logger.info('actuator.test_command_enqueued', {
+        deviceId: result.device.deviceCode,
+        action: result.action,
+        commandId: result.commandId,
+        requestId: result.requestId,
+      });
+      sendData(res, result);
+    }),
+  );
+
   app.get(
     '/api/v1/notifications',
     requireAuth(authService),
@@ -469,6 +492,7 @@ export function createApiApp(options: CreateApiAppOptions): Express {
         q15RiskAccepted: config.q15RiskAccepted,
         courierOtpEnabled: config.courierOtpEnabled,
         calibrationViaDashboard: config.calibrationViaDashboard,
+        actuatorTestViaDashboard: config.actuatorTestViaDashboard,
         flybackInstalled: config.flybackInstalled,
         mqttWsPath: config.mqttWsPath,
         finishKey: 'A',

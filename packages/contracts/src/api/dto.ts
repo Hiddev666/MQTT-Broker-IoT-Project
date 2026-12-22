@@ -105,6 +105,15 @@ export const calibrationFactorRequestSchema = z
   })
   .strict();
 
+export const actuatorTestRequestSchema = z
+  .object({
+    action: z.enum(['LOCK', 'UNLOCK']),
+    confirmActuatorTest: z.literal(true),
+    reason: z.string().trim().min(3).max(160).optional(),
+  })
+  .strict();
+export type ActuatorTestRequest = z.infer<typeof actuatorTestRequestSchema>;
+
 export const notificationDtoSchema = z
   .object({
     id: uuidSchema,
@@ -153,6 +162,7 @@ export const apiEndpointNames = [
   'GET /devices/:id',
   'POST /devices/:id/calibration/tare',
   'POST /devices/:id/calibration/factor',
+  'POST /devices/:id/actuator-test',
   'GET /notifications',
   'POST /notifications/:id/retry',
 ] as const;

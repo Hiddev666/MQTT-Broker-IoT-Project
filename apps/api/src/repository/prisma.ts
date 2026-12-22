@@ -31,6 +31,7 @@ import type {
   DeliveryRecord,
   DeviceEventRecord,
   DeviceRecord,
+  EnqueueActuatorTestInput,
   EnqueueCalibrationInput,
   ListPageInput,
   ManualCompleteInput,
@@ -199,6 +200,7 @@ function commandTypeToDb(type: CommandOutboxRecord['type']): DbCommandType {
     'delivery.finish-result': 'DELIVERY_FINISH_RESULT',
     'sync.response': 'SYNC_RESPONSE',
     'maintenance.calibration': 'MAINTENANCE_CALIBRATION',
+    'maintenance.actuator-test': 'MAINTENANCE_ACTUATOR_TEST',
   };
   return mapping[type];
 }
@@ -983,6 +985,57 @@ export class PrismaBackendRepository implements BackendRepository {
       await tx.auditLog.create({
         data: {
           action: input.audit.action === 'CALIBRATION_TARE' ? AuditAction.CALIBRATION_TARE : AuditAction.CALIBRATION_FACTOR,
+          actorUserId: input.actorUserId,
+          deviceId: device.id,
+          details: input.audit.details as Prisma.InputJsonValue,
+          createdAt: new Date(input.now),
+        },
+      });
+      return command;
+    });
+  }
+
+  async enqueueActuatorTestCommand(input: EnqueueActuatorTestInput): Promise<CommandOutboxRecord> {
+    return this.client.$transaction(async (tx) => {
+      const device = await tx.device.findUnique({ where: { id: input.deviceId } });
+      if (!device || !device.active) {
+        throw Errors.conflict('DEVICE_NOT_FOUND', 'Device is not registered or inactive');
+      }
+      if (device.connection !== 'online') {
+        throw Errors.conflict('DEVICE_OFFLINE', 'Component testing requires an online device');
+      }
+      const busy = await tx.delivery.findFirst({
+        where: { deviceId: device.id, status: { in: ACTIVE_DELIVERY_STATUSES as DbDeliveryStatus[] } },
+      });
+      if (busy) throw Errors.conflict('DEVICE_BUSY', 'Component testing requires an idle device');
+
+      const command = await this.createCommandInTx(tx, {
+        deviceId: device.id,
+        deliveryId: null,
+        requestId: input.requestId,
+        type: 'maintenance.actuator-test',
+        expiresAt: input.expiresAt,
+        now: input.now,
+        payload: {
+          schemaVersion: SCHEMA_VERSION,
+          messageId: input.messageId,
+          deviceId: device.id,
+          transactionId: null,
+          sentAt: input.now,
+          type: 'maintenance.actuator-test',
+          commandId: input.commandId,
+          expiresAt: input.expiresAt,
+          data: {
+            requestId: input.requestId,
+            action: input.action,
+            ...(input.reason ? { reason: input.reason } : {}),
+          },
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: AuditAction.ACTUATOR_TEST,
           actorUserId: input.actorUserId,
           deviceId: device.id,
           details: input.audit.details as Prisma.InputJsonValue,

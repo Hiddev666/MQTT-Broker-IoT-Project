@@ -42,6 +42,7 @@ const apiConfigSchema = z.object({
   doorStateSource: z.enum(['SOLENOID_INFERRED']).default('SOLENOID_INFERRED'),
   courierOtpEnabled: booleanValue.default(true),
   calibrationViaDashboard: booleanValue.default(true),
+  actuatorTestViaDashboard: booleanValue.default(false),
   flybackInstalled: booleanValue.default(false),
   mqttWsPath: z.string().min(1).default('/'),
   mqttUrl: z.string().min(1).default('mqtt://mosquitto:1883'),
@@ -77,6 +78,7 @@ export type ApiConfigOverrides = Partial<ApiConfig> & {
   DOOR_STATE_SOURCE?: 'SOLENOID_INFERRED';
   COURIER_OTP_ENABLED?: string | boolean;
   CALIBRATION_VIA_DASHBOARD?: string | boolean;
+  ACTUATOR_TEST_VIA_DASHBOARD?: string | boolean;
   FLYBACK_INSTALLED?: string | boolean;
   MQTT_WS_PATH?: string;
   MQTT_URL?: string;
@@ -111,6 +113,7 @@ function envToConfig(env: NodeJS.ProcessEnv): Record<string, unknown> {
     doorStateSource: env.DOOR_STATE_SOURCE,
     courierOtpEnabled: env.COURIER_OTP_ENABLED,
     calibrationViaDashboard: env.CALIBRATION_VIA_DASHBOARD,
+    actuatorTestViaDashboard: env.ACTUATOR_TEST_VIA_DASHBOARD,
     flybackInstalled: env.FLYBACK_INSTALLED,
     mqttWsPath: env.MQTT_WS_PATH,
     mqttUrl: env.MQTT_URL,

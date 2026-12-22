@@ -96,9 +96,32 @@ Implemented Phase 5 owner dashboard (`apps/web`) as a same-origin React/Vite SPA
   - CORS with `Origin: http://192.168.10.162:3000` → reflected `Access-Control-Allow-Origin` + `Allow-Credentials: true`.
   - Blank-page issue on first LAN attempt was traced to Helmet's default `upgrade-insecure-requests` CSP directive, which forced the SPA's own JS/CSS requests to HTTPS. It is now explicitly disabled; final CSP keeps all other Helmet defaults and no longer contains `upgrade-insecure-requests`. JS/CSS assets return 200 over plain HTTP.
 
+## Component Testing menu (Solenoid Lock/Unlock)
+
+Added a dedicated owner-only menu `Component Testing` (`/component-testing`) to the dashboard (deployed 2026-12-22, commit `3bfefe2`).
+
+- **UI (`apps/web/src/pages/ComponentTestingPage.tsx`, `Layout.tsx`, `App.tsx`, `api.ts`)**
+  - Sidebar menu "Component Testing" under Sistem; device selector, connection/state badges, inferred solenoid state, `doorState=UNKNOWN`, `lockVerified=false`.
+  - Explicit "Lock Solenoid" / "Unlock Solenoid" buttons gated by: online device, `ACTUATOR_TEST_VIA_DASHBOARD=true`, explicit safety confirmation checkbox, optional reason (3–160 chars).
+  - Prominent warning that actuation is physical, Q15=C has no reed switch, position is inferred only, and firmware/hardware safety gates must be enabled before real movement.
+- **API (`apps/api`)**
+  - `POST /api/v1/devices/:id/actuator-test` with `requireAuth` + CSRF + `actuatorTestRequestSchema` (`action: LOCK|UNLOCK`, `confirmActuatorTest: true`, optional `reason`).
+  - `DeviceService.testActuator` checks `ACTUATOR_TEST_VIA_DASHBOARD`; repository (`PrismaBackendRepository` and `MemoryBackendRepository`) enforces active device, `connection === 'online'`, and no active delivery (`DEVICE_BUSY`).
+  - Command enqueued as `maintenance.actuator-test` on `smartbox/v1/<device>/commands/maintenance/actuator-test` (QoS 1, non-retained, 15s TTL) with audit action `ACTUATOR_TEST` (includes action, reason, `doorState=UNKNOWN`, `lockVerified=false`, `inferredOnly=true`).
+  - `GET /api/v1/settings` exposes `actuatorTestViaDashboard`.
+- **Contracts / DB**
+  - `LOCK` added to `commandActions`, `ACTUATOR_TEST` to `auditActions`, `maintenance.actuator-test` command schema + topic suffix, and `actuatorTestRequestSchema`.
+  - Prisma enums extended with `CommandType.MAINTENANCE_ACTUATOR_TEST` and `AuditAction.ACTUATOR_TEST`; migration `20261222120000_component_testing/migration.sql` applied on production.
+  - Production `.env` sets `ACTUATOR_TEST_VIA_DASHBOARD=true` (default in config remains `false` for safe deployments).
+- **Verification**
+  - Local `pnpm verify` PASS (contracts 21 tests, API 26 tests, mqtt-worker 8 tests; build + typecheck clean).
+  - Production HEAD `3bfefe2`; `prisma migrate status`: database up to date (2 migrations), DB enum values present.
+  - `GET /component-testing` over LAN `http://192.168.10.162:3000/component-testing` → 200; built JS/CSS → 200 and bundle contains `Component Testing` + `maintenance.actuator-test`.
+  - Owner login → 200; `settings.actuatorTestViaDashboard === true`; request without `confirmActuatorTest` → 400 `VALIDATION_ERROR`; LOCK with valid CSRF while `spb-001` offline → 409 `DEVICE_OFFLINE` (no physical actuation performed during smoke test).
+
 ## Notes / follow-ups
 
 - WhatsApp/Baileys integration remains Phase 6; dashboard shows placeholder/disconnected status and queue from DB outbox.
 - Public domain routing for `smartbox.wahidaziz.space` depends on an externally managed Cloudflare tunnel route to `http://127.0.0.1:3000`; the tunnel is token-managed on the host and was not modified in this phase. Reachability from inside the production host was not confirmed (`curl https://smartbox.wahidaziz.space/healthz` returned 000 during checks), so public-URL verification remains a follow-up.
 - Owner credentials are sourced from `/opt/smart-package-box/.env` (`OWNER_EMAIL`, `OWNER_PASSWORD`) and applied by `prisma/seed.ts` on every API start. The seed now updates the existing owner's email/passwordHash, so changing those values and restarting compose takes effect; previously `upsert(..., update: {})` left the old password hash intact.
-- Physical acceptance remains pending (hardware/solenoid/flyback gate). Phase 5 does not change physical safety gates.
+- Physical acceptance remains pending (hardware/solenoid/flyback gate). Phase 5 does not change physical safety gates. The Component Testing menu enqueues `maintenance.actuator-test` commands, but the ESP32 firmware must implement this command type and enable the hardware safety gates (`SMARTBOX_Q15_RISK_ACCEPTED`, `SMARTBOX_FLYBACK_INSTALLED`, `SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW`) before physical lock/unlock will occur.

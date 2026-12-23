@@ -27,6 +27,10 @@
 - Real credentials belong in device NVS/provisioning flow (or local uncommitted `src/secrets.h` for bench test only).
 - Public MQTT endpoint is fixed in `src/config.h`: `wss://mqtt.wahidaziz.space:443/`, TLS verification enabled, root CA = Let's Encrypt **ISRG Root X1** (verified against the live `mqtt.wahidaziz.space` chain).
 
+## LCD boot log
+- From boot until MQTT is connected/subscribed, all `Diagnostics` lines (INFO/WARN/ERROR/STATE) are mirrored to the 16x2 LCD, scrolling long lines and coalescing duplicates.
+- After MQTT connects and the boot backlog drains, the LCD returns to the normal state display. Serial output remains unchanged.
+
 ## MQTT (Phase 2)
 - Endpoint: `wss://mqtt.wahidaziz.space:443/` (path `/` default, configurable)
 - TLS verify: **enabled** (`setInsecure` forbidden)

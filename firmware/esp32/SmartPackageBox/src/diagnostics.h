@@ -6,6 +6,10 @@
 class Diagnostics {
  public:
   static void begin();
+  // Register a sink (e.g. LCD boot-log mirror); buffered lines from early boot are flushed.
+  static void setLcdSink(void (*sink)(const char*));
+  // Stop mirroring diagnostics to LCD once boot/MQTT connection display is complete.
+  static void setLcdMirror(bool enabled);
   static void info(const char* module, const char* msg);
   static void warn(const char* module, const char* msg);
   static void error(const char* module, const char* msg);

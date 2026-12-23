@@ -395,10 +395,10 @@ static void handleFinishCheck() {
 }
 
 void setup() {
+  Diagnostics::begin(); // start log capture before boot-safe to mirror all boot logs to LCD
   lockController.beginSafe(); // boot-safe before network
-  Diagnostics::begin();
   storage.begin();
-  display.begin();
+  display.begin(); // attaches LCD boot-log mirror and flushes buffered boot lines
   doorSensor.begin();
   keypad.begin();
   loadCell.begin();
@@ -419,6 +419,7 @@ void setup() {
 
 void loop() {
   const uint32_t now = millis();
+  display.tickBootLog(now);
   wifi.tick(now);
   ensureClock();
   mqtt.tick(now, wifi.connected());
@@ -436,6 +437,7 @@ void loop() {
     }
     syncCompleted = false;
   } else if (mqtt.consumeSyncDue()) {
+    display.finishBootLog(); // boot/MQTT connect logs shown; return to normal LCD display after drain
     publishStatus(true);
     publishHealth();
     publishDoorAndActuator();

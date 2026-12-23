@@ -14,18 +14,18 @@
 ## Build / flash (Arduino IDE)
 1. Install ESP32 board support (Espressif ESP32 Arduino core).
 2. Install libraries from `libraries.txt`.
-3. Open `firmware/esp32/SmartPackageBox.ino`.
+3. Open `firmware/esp32/SmartPackageBox/SmartPackageBox.ino`.
 4. Select board: **ESP32 Dev Module** (ESP32 WROOM-32), set correct COM port.
-5. Copy/adjust values in `src/config.h` (or use build defines) for local test:
-   - Wi-Fi SSID/password
-   - MQTT username/password (device credential)
-   - Device ID (`spb-001`)
-   - TLS root CA PEM for `mqtt.wahidaziz.space`
+5. Copy `src/secrets.example.h` to `src/secrets.h` (gitignored) and fill, or pass build defines:
+   - `SMARTBOX_WIFI_SSID` / `SMARTBOX_WIFI_PASSWORD`
+   - `SMARTBOX_MQTT_USERNAME` / `SMARTBOX_MQTT_PASSWORD` (device user `MQTT_DEVICE_USERNAME` / `MQTT_DEVICE_PASSWORD` from homelab `.env`, **not** `smartbox-backend`)
+   - `SMARTBOX_DEVICE_ID` (default `spb-001`, matches ACL topic filter)
 6. Flash.
 
 ## Provisioning / secrets
-- Do **not** commit real Wi-Fi/MQTT credentials.
-- Real credentials belong in device NVS/provisioning flow (or local uncommitted config for bench test only).
+- Do **not** commit real Wi-Fi/MQTT credentials; `src/secrets.h` is gitignored.
+- Real credentials belong in device NVS/provisioning flow (or local uncommitted `src/secrets.h` for bench test only).
+- Public MQTT endpoint is fixed in `src/config.h`: `wss://mqtt.wahidaziz.space:443/`, TLS verification enabled, root CA = Let's Encrypt **ISRG Root X1** (verified against the live `mqtt.wahidaziz.space` chain).
 
 ## MQTT (Phase 2)
 - Endpoint: `wss://mqtt.wahidaziz.space:443/` (path `/` default, configurable)

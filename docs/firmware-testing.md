@@ -14,7 +14,7 @@ Phase 2 code is implemented as a **foundation**. Hardware/WSS live validation is
 
 ## Required on-device spike (blocking for Phase 2 exit confidence)
 1. Flash ESP32 WROOM-32 with Arduino IDE.
-2. Configure Wi-Fi, MQTT creds, and real root CA PEM in `firmware/esp32/src/config.h` (local only).
+2. Configure Wi-Fi and device MQTT credentials in gitignored `firmware/esp32/SmartPackageBox/src/secrets.h` (or build defines), using `MQTT_DEVICE_USERNAME`/`MQTT_DEVICE_PASSWORD` from the homelab `.env`. Root CA (ISRG Root X1) and WSS endpoint `wss://mqtt.wahidaziz.space:443/` are already set in `firmware/esp32/SmartPackageBox/src/config.h`.
 3. Confirm serial logs show:
    - boot-safe lock applied
    - Wi-Fi connect

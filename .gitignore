@@ -39,6 +39,9 @@ firmware/esp32/.arduino15/
 *.bin
 *.hex
 
+# Local firmware secrets (device/Wi-Fi credentials)
+**/secrets.h
+
 # Logs and OS files
 logs/
 *.log

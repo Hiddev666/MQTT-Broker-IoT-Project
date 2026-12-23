@@ -23,7 +23,14 @@ enum class DoorState : uint8_t { OPEN, CLOSED, UNKNOWN };
 enum class ActuatorInferredDoorState : uint8_t { INFERRED_OPEN, INFERRED_CLOSED, UNKNOWN };
 enum class ActuatorCommandState : uint8_t { UNLOCK_COMMAND_APPLIED, LOCK_COMMAND_APPLIED, UNKNOWN, FAULT };
 enum class ScaleState : uint8_t { READY, UNSTABLE, FAULT, OVERLOAD, UNKNOWN };
-enum class ConnectionStage : uint8_t { OFFLINE, WIFI_CONNECTING, WIFI_CONNECTED, WS_CONNECTED, MQTT_CONNECTED, MQTT_SUBSCRIBED, SYNCED };
+enum class ConnectionStage : uint8_t { OFFLINE,
+    WIFI_CONNECTING,
+    WIFI_CONNECTED,
+    WS_CONNECTED,
+    MQTT_ONLINE,
+    MQTT_SUBSCRIBED,
+    SYNCED
+};
 
 struct ScaleReading {
   ScaleState state = ScaleState::UNKNOWN;

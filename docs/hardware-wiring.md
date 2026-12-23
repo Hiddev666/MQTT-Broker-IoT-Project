@@ -25,7 +25,7 @@
 - SDA/SCL to GPIO21/GPIO22
 
 ## Keypad 4x4 (matrix)
-- 4 rows + 4 cols mapped in `firmware/esp32/src/keypad.cpp`
+- 4 rows + 4 cols mapped in `firmware/esp32/SmartPackageBox/src/keypad.cpp`
 - Keys: digits, `*` clear, `#` submit, `A` finish, `B/C/D` no-op (dashboard-only calibration)
 
 ## HX711 + 20kg Load Cell

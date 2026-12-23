@@ -73,13 +73,13 @@ void MqttClient::ensureConnected(uint32_t nowMs) {
 }
 
 void MqttClient::onConnected() {
-  stage_ = ConnectionStage::MQTT_CONNECTED;
+  stage_ = ConnectionStage::MQTT_ONLINE;
   Diagnostics::info("mqtt", "MQTT connected, subscribing commands");
   String sub = MessageCodec::topicCommandsAll(String(SMARTBOX_DEVICE_ID));
   bool subOk = mqtt_.subscribe(sub.c_str(), 1);
   if (!subOk) {
     Diagnostics::error("mqtt", "subscribe failed");
-    stage_ = ConnectionStage::MQTT_CONNECTED;
+    stage_ = ConnectionStage::MQTT_ONLINE;
     return;
   }
   stage_ = ConnectionStage::MQTT_SUBSCRIBED;

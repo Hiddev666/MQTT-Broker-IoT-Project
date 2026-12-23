@@ -6,6 +6,7 @@
 
 struct ParsedCommand {
   bool valid = false;
+  bool accepted = false;
   String type;
   String commandId;
   String transactionId;

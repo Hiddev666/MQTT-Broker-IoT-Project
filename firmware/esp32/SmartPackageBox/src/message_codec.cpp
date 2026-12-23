@@ -95,7 +95,7 @@ String MessageCodec::buildStatusJson(const String& deviceId, bool online, Device
 String MessageCodec::buildHealthEvent(const String& deviceId, const String& transactionId, DeviceState state, int rssi, uint32_t uptimeSec) {
   char data[256];
   snprintf(data, sizeof(data),
-    "{\"connection\":\"ONLINE\",\"deviceState\":\"%s\",\"uptimeSeconds\":%lu,\"rssiDbm\":%d,\"firmwareVersion\":\"%s\"}",
+    "{\"connection\":\"online\",\"deviceState\":\"%s\",\"uptimeSeconds\":%lu,\"rssiDbm\":%d,\"firmwareVersion\":\"%s\"}",
     deviceStateToStr(state), (unsigned long)uptimeSec, rssi, SMARTBOX_FIRMWARE_VERSION);
   return buildEnvelopeHeaderJson(deviceId, transactionId, "device.health", data);
 }
@@ -232,6 +232,7 @@ ParsedCommand MessageCodec::parseCommand(const String& payload) {
   cmd.expiresAt = expiresAt;
   cmd.transactionId = tx;
   cmd.action = doc["data"]["action"] | "";
+  cmd.accepted = doc["data"]["accepted"] | false;
   cmd.requestId = doc["data"]["requestId"] | "";
   if (doc["data"].containsKey("calibrationFactor")) {
     cmd.calibrationFactor = doc["data"]["calibrationFactor"].as<float>();

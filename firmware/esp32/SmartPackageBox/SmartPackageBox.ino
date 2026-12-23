@@ -129,6 +129,13 @@ static void publishCalibrationResult(const String& txId, const String& requestId
   mqtt.publish(MessageCodec::topicEvent(deviceId(), "events/maintenance/calibration-result"), payload, false, 1);
 }
 
+static void publishActuatorTestResult(const String& txId, const String& requestId, const char* status,
+                                      const char* message) {
+  // Note: no dedicated contract event type for actuator-test-result; report via
+  // status/actuator-inferred-state and serial logs to avoid worker rejection.
+  (void)txId; (void)requestId; (void)status; (void)message;
+}
+
 static bool ensureClock() {
   time_t now = time(nullptr);
   if (now > 1700000000) {
@@ -286,6 +293,21 @@ static void handleCommand(const String& topic, const String& payload) {
       return;
     }
     publishCalibrationResult(cmd.transactionId, cmd.requestId, "REJECTED", loadCell.calibrationFactor(), "unknown_action");
+    return;
+  }
+
+  if (cmd.type == "maintenance.actuator-test") {
+    storage.markProcessedCommand(cmd.commandId);
+    if (transactionActive()) {
+      Diagnostics::warn("actuator_test", "rejected: transaction active");
+      publishActuatorTestResult(cmd.transactionId, cmd.requestId, "REJECTED", "transaction_active");
+      return;
+    }
+    bool ok = lockController.testActuator(cmd.action.c_str(), cmd.requestId.c_str());
+    Diagnostics::info("actuator_test", ok ? "applied" : "blocked/failed");
+    publishActuatorTestResult(cmd.transactionId, cmd.requestId, ok ? "OK" : "FAILED", ok ? "actuator_test_applied" : "actuator_test_blocked_enable_flag");
+    publishDoorAndActuator();
+    publishStatus(true);
     return;
   }
 

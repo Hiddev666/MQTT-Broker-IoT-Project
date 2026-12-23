@@ -179,6 +179,8 @@ String MessageCodec::buildCalibrationResultEvent(const String& deviceId, const S
   return buildEnvelopeHeaderJson(deviceId, transactionId, "maintenance.calibration-result", data);
 }
 
+
+
 static bool parseIsoUtcToEpoch(const String& iso, uint32_t& outEpoch) {
   // expects YYYY-MM-DDTHH:MM:SS(.sss)Z
   if (iso.length() < 20) return false;

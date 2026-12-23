@@ -8,6 +8,7 @@ class LockController {
   void beginSafe(); // MUST be called before Wi-Fi/network
   void lock(const char* reason);
   bool unlock(const char* reason); // blocked in Phase 2 unless gates explicitly enabled
+  bool testActuator(const char* action, const char* reason); // gated by SMARTBOX_ALLOW_ACTUATOR_TEST_PHYSICAL
   void tick(uint32_t nowMs);
 
   ActuatorCommandState actuatorState() const { return actuatorState_; }

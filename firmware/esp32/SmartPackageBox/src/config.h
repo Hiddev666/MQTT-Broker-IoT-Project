@@ -107,6 +107,12 @@
 #ifndef SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW
 #define SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW 0
 #endif
+// Component-testing actuator control (dashboard menu). Enable only when relay/solenoid
+// wiring and flyback/TVS protection are installed. This is independent from the
+// transactional OTP/unlock flow gates.
+#ifndef SMARTBOX_ALLOW_ACTUATOR_TEST_PHYSICAL
+#define SMARTBOX_ALLOW_ACTUATOR_TEST_PHYSICAL 1
+#endif
 
 // TLS root CA for mqtt.wahidaziz.space (Let's Encrypt: YE1 -> Root YE -> ISRG Root X2 -> ISRG Root X1).
 // ISRG Root X1 verified against the live chain; keep TLS verification enabled.

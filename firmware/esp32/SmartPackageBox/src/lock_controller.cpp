@@ -71,6 +71,36 @@ bool LockController::unlock(const char* reason) {
   return false;
 }
 
+bool LockController::testActuator(const char* action, const char* reason) {
+#if !SMARTBOX_ALLOW_ACTUATOR_TEST_PHYSICAL
+  (void)action;
+  (void)reason;
+  Diagnostics::warn("lock", "actuator test blocked (enable SMARTBOX_ALLOW_ACTUATOR_TEST_PHYSICAL)");
+  return false;
+#else
+  if (action && strcmp(action, "UNLOCK") == 0) {
+    digitalWrite(SMARTBOX_PIN_RELAY, relayUnlockLevel());
+    energized_ = true;
+    energizedSinceMs_ = millis();
+    actuatorState_ = ActuatorCommandState::UNLOCK_COMMAND_APPLIED;
+    inferredDoorState_ = ActuatorInferredDoorState::INFERRED_OPEN; // inference only
+    lastChangeMs_ = millis();
+    Diagnostics::info("lock", reason ? reason : "actuator test UNLOCK");
+    return true;
+  }
+  if (action && strcmp(action, "LOCK") == 0) {
+    applyHardwareLock();
+    actuatorState_ = ActuatorCommandState::LOCK_COMMAND_APPLIED;
+    inferredDoorState_ = ActuatorInferredDoorState::INFERRED_CLOSED; // inference only
+    lastChangeMs_ = millis();
+    Diagnostics::info("lock", reason ? reason : "actuator test LOCK");
+    return true;
+  }
+  Diagnostics::warn("lock", "actuator test unknown action");
+  return false;
+#endif
+}
+
 void LockController::tick(uint32_t nowMs) {
   // Fail-safe: never keep solenoid energized beyond max duty window.
   if (energized_ && (nowMs - energizedSinceMs_ > SMARTBOX_SOLENOID_MAX_ENERGIZED_MS)) {

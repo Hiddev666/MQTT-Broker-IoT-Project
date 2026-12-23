@@ -77,7 +77,9 @@
 #define SMARTBOX_HX711_CALIBRATION_FACTOR 101.785f
 
 // Hardware pins (ESP32 WROOM-32, verify against actual wiring before flash)
-#define SMARTBOX_PIN_RELAY 26
+#ifndef SMARTBOX_PIN_RELAY
+#define SMARTBOX_PIN_RELAY 17
+#endif
 #define SMARTBOX_PIN_HX711_DT 4
 #define SMARTBOX_PIN_HX711_SCK 5
 #define SMARTBOX_PIN_I2C_SDA 21

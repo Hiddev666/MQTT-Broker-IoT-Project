@@ -103,7 +103,17 @@ bool LockController::testActuator(const char* action, const char* reason) {
 
 void LockController::tick(uint32_t nowMs) {
   // Fail-safe: never keep solenoid energized beyond max duty window.
-  if (energized_ && (nowMs - energizedSinceMs_ > SMARTBOX_SOLENOID_MAX_ENERGIZED_MS)) {
+  if (!energized_) return;
+  uint32_t elapsed;
+  if (nowMs >= energizedSinceMs_) {
+    elapsed = nowMs - energizedSinceMs_;
+  } else {
+    // energizedSinceMs_ was sampled with millis() inside a handler later in the
+    // same loop iteration than the captured nowMs; treat small backwards delta as 0.
+    uint32_t back = energizedSinceMs_ - nowMs;
+    elapsed = (back < 5000) ? 0 : (nowMs - energizedSinceMs_); // large delta = real uint32 wrap
+  }
+  if (elapsed > SMARTBOX_SOLENOID_MAX_ENERGIZED_MS) {
     Diagnostics::warn("lock", "max energize window exceeded; forcing lock");
     lock("duty_cycle_timeout");
   }

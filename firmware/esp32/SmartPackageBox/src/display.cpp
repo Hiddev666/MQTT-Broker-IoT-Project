@@ -30,7 +30,7 @@ void Display::showBootStage(BootStage stage) {
     case BootStage::NTP_SYNC:       printLine(0, "WiFi OK");         printLine(1, "Sinkron jam NTP"); break;
     case BootStage::WSS_CONNECTING: printLine(0, "WSS");             printLine(1, "Menghubungkan..."); break;
     case BootStage::WSS_HANDSHAKE:  printLine(0, "WSS");             printLine(1, "TLS + WS upgrade"); break;
-    case BootStage::MQTT_CONNECTED: printLine(0, "MQTT");            printLine(1, "Terhubung"); break;
+    case BootStage::MQTT_READY:     printLine(0, "MQTT");            printLine(1, "Terhubung"); break;
     default: break;
   }
 }

@@ -404,7 +404,7 @@ static void updateBootStageDisplay() {
   } else if (!mqtt.connected()) {
     display.showBootStage(mqtt.wsReady() ? BootStage::WSS_HANDSHAKE : BootStage::WSS_CONNECTING);
   } else {
-    display.showBootStage(BootStage::MQTT_CONNECTED);
+    display.showBootStage(BootStage::MQTT_READY);
   }
 }
 

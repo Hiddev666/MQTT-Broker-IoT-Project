@@ -12,7 +12,7 @@ enum class BootStage : uint8_t {
   NTP_SYNC,
   WSS_CONNECTING,
   WSS_HANDSHAKE,
-  MQTT_CONNECTED
+  MQTT_READY
 };
 
 class Display {

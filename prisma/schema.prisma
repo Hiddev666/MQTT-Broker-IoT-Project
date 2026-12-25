@@ -163,6 +163,8 @@ model Device {
   actuatorInferredDoorState     ActuatorInferredDoorState @default(UNKNOWN)
   lockActuatorState             ActuatorCommandState      @default(UNKNOWN)
   scaleState                    ScaleState                @default(UNKNOWN)
+  lastWeightGrams               Int?
+  lastWeightAt                  DateTime?
   lockVerified                  Boolean                   @default(false)
   calibrationFactor             Float                     @default(101.785)
   firmwareVersion               String?                   @db.VarChar(64)

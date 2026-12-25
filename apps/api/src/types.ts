@@ -43,6 +43,8 @@ export interface DeviceRecord {
   actuatorInferredDoorState: ActuatorInferredDoorState;
   lockActuatorState: ActuatorCommandState;
   scaleState: ScaleState;
+  lastWeightGrams: number | null;
+  lastWeightAt: IsoTimestamp | null;
   lockVerified: boolean;
   calibrationFactor: number;
   firmwareVersion: string | null;
@@ -295,6 +297,8 @@ export interface UpdateDeviceStateInput {
   connection?: 'online' | 'offline';
   deviceState?: DeviceState;
   scaleState?: ScaleState;
+  lastWeightGrams?: number | null;
+  lastWeightAt?: IsoTimestamp | null;
   actuatorInferredDoorState?: ActuatorInferredDoorState;
   lockActuatorState?: ActuatorCommandState;
   firmwareVersion?: string | null;

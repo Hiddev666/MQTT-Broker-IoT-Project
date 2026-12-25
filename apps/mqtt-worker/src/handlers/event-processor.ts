@@ -150,6 +150,8 @@ export class WorkerEventProcessor {
           receivedAt,
           connection: 'online',
           scaleState: event.data.scaleState,
+          lastWeightGrams: event.data.weightGrams,
+          lastWeightAt: receivedAt,
         });
         return;
       }

@@ -100,6 +100,8 @@ export class MemoryBackendRepository implements BackendRepository {
       actuatorInferredDoorState: ActuatorInferredDoorState.UNKNOWN,
       lockActuatorState: 'UNKNOWN',
       scaleState: ScaleState.READY,
+      lastWeightGrams: null,
+      lastWeightAt: null,
       lockVerified: false,
       calibrationFactor,
       firmwareVersion: null,
@@ -187,6 +189,8 @@ export class MemoryBackendRepository implements BackendRepository {
       if (input.connection !== undefined) device.connection = input.connection;
       if (input.deviceState !== undefined) device.deviceState = input.deviceState;
       if (input.scaleState !== undefined) device.scaleState = input.scaleState;
+      if (input.lastWeightGrams !== undefined) device.lastWeightGrams = input.lastWeightGrams;
+      if (input.lastWeightAt !== undefined) device.lastWeightAt = input.lastWeightAt;
       if (input.actuatorInferredDoorState !== undefined) {
         device.actuatorInferredDoorState = input.actuatorInferredDoorState;
       }

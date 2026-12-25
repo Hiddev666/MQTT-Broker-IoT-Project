@@ -92,6 +92,8 @@ export interface DeviceDto {
   actuatorInferredDoorState: ActuatorInferredDoorState;
   actuatorInferredDoorStateLabel: string;
   scaleState: ScaleState;
+  lastWeightGrams: number | null;
+  lastWeightAt: string | null;
   lockVerified: false;
   calibrationFactor: number;
   firmwareVersion: string | null;

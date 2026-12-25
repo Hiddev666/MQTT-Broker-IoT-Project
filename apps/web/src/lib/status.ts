@@ -192,6 +192,20 @@ export function scaleStateMeta(state: ScaleState): { label: string; tone: BadgeT
   return map[state];
 }
 
+export function liveWeightMeta(
+  lastWeightAt: string | null | undefined,
+  connection: 'online' | 'offline',
+): { label: string; tone: BadgeTone; stale: boolean } {
+  if (!lastWeightAt) return { label: 'Belum ada data', tone: 'neutral', stale: true };
+  const ageMs = Date.now() - Date.parse(lastWeightAt);
+  if (Number.isNaN(ageMs)) return { label: 'Waktu tidak valid', tone: 'warning', stale: true };
+  if (connection === 'offline' || ageMs > 60_000) {
+    return { label: 'Stale', tone: 'danger', stale: true };
+  }
+  if (ageMs > 12_000) return { label: 'Terlambat', tone: 'warning', stale: true };
+  return { label: 'Live', tone: 'success', stale: false };
+}
+
 export function baileysStatusMeta(status: BaileysStatus): { label: string; tone: BadgeTone } {
   const map: Record<BaileysStatus, { label: string; tone: BadgeTone }> = {
     CONNECTED: { label: 'CONNECTED', tone: 'success' },

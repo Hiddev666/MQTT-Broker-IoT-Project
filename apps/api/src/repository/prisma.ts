@@ -100,6 +100,8 @@ function toDevice(row: Prisma.DeviceGetPayload<{}>): DeviceRecord {
     actuatorInferredDoorState: row.actuatorInferredDoorState,
     lockActuatorState: row.lockActuatorState,
     scaleState: row.scaleState,
+    lastWeightGrams: row.lastWeightGrams,
+    lastWeightAt: row.lastWeightAt ? iso(row.lastWeightAt) : null,
     lockVerified: row.lockVerified,
     calibrationFactor: row.calibrationFactor,
     firmwareVersion: row.firmwareVersion,
@@ -284,6 +286,8 @@ export class PrismaBackendRepository implements BackendRepository {
     if (input.connection !== undefined) data.connection = input.connection;
     if (input.deviceState !== undefined) data.deviceState = input.deviceState;
     if (input.scaleState !== undefined) data.scaleState = input.scaleState;
+    if (input.lastWeightGrams !== undefined) data.lastWeightGrams = input.lastWeightGrams;
+    if (input.lastWeightAt !== undefined) data.lastWeightAt = input.lastWeightAt ? new Date(input.lastWeightAt) : null;
     if (input.actuatorInferredDoorState !== undefined) {
       data.actuatorInferredDoorState = input.actuatorInferredDoorState;
     }

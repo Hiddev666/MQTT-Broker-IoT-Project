@@ -17,6 +17,7 @@ import {
   inferredDoorLabel,
   inferredDoorTone,
   isActiveStatus,
+  liveWeightMeta,
   notificationStatusMeta,
 } from '../lib/status.ts';
 import { StatusBadge } from '../components/StatusBadge.tsx';
@@ -218,12 +219,20 @@ export function OverviewPage() {
                         {device.deviceCode}
                       </div>
                       <div className="kv-note">
-                        State: {device.deviceState} · Scale: {device.scaleState} · FW: {device.firmwareVersion ?? '—'}
+                        State: {device.deviceState} · Scale: {device.scaleState} · Berat Live:{' '}
+                        {formatWeight(device.lastWeightGrams)} ({formatRelativeTime(device.lastWeightAt)}) · FW:{' '}
+                        {device.firmwareVersion ?? '—'}
                       </div>
                     </div>
                     <div className="row">
                       <StatusBadge tone={device.connection === 'online' ? 'success' : 'warning'}>
                         {device.connection.toUpperCase()}
+                      </StatusBadge>
+                      <StatusBadge
+                        tone={liveWeightMeta(device.lastWeightAt, device.connection).tone}
+                        title={device.lastWeightAt ? formatDateTime(device.lastWeightAt) : 'Belum ada pembacaan'}
+                      >
+                        {liveWeightMeta(device.lastWeightAt, device.connection).label}
                       </StatusBadge>
                       <button
                         type="button"

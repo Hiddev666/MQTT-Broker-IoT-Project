@@ -7,8 +7,10 @@ import {
   LOCK_UNVERIFIED_LABEL,
   formatDateTime,
   formatRelativeTime,
+  formatWeight,
   inferredDoorLabel,
   inferredDoorTone,
+  liveWeightMeta,
   scaleStateMeta,
 } from '../lib/status.ts';
 import { StatusBadge } from '../components/StatusBadge.tsx';
@@ -200,6 +202,22 @@ export function DeviceDetailPage({ deviceCodeParam }: DeviceDetailPageProps) {
                 <div className="kv-label">Last Seen (Health)</div>
                 <div className="kv-value">{formatRelativeTime(device.lastHealthAt)}</div>
                 <div className="kv-note">{formatDateTime(device.lastHealthAt)}</div>
+              </div>
+              <div className="kv-item">
+                <div className="kv-label">Berat Live (gram)</div>
+                <div className="kv-value mono">{formatWeight(device.lastWeightGrams)}</div>
+                <div className="kv-note" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <StatusBadge tone={scaleStateMeta(device.scaleState).tone}>
+                    {device.scaleState}
+                  </StatusBadge>
+                  <StatusBadge
+                    tone={liveWeightMeta(device.lastWeightAt, device.connection).tone}
+                    title={device.lastWeightAt ? formatDateTime(device.lastWeightAt) : 'Belum ada pembacaan'}
+                  >
+                    {liveWeightMeta(device.lastWeightAt, device.connection).label}
+                  </StatusBadge>
+                  <span>Diperbarui {formatRelativeTime(device.lastWeightAt)}</span>
+                </div>
               </div>
               <div className="kv-item">
                 <div className="kv-label">Scale State (HX711)</div>

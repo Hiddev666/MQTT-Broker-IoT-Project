@@ -244,19 +244,24 @@ describe('MemoryBackendRepository', () => {
     expect(command.payload.deviceId).toBe('spb-002');
   });
 
-  it('stores scale state as advisory only', async () => {
+  it('stores scale state as advisory only and persists live weight telemetry', async () => {
     const repository = await testRepository();
     const device = await repository.findDeviceByCode('spb-001');
     if (!device) throw new Error('seed device missing');
+    const receivedAt = new Date().toISOString();
     await repository.updateDeviceState({
       deviceId: device.id,
-      receivedAt: new Date().toISOString(),
+      receivedAt,
       scaleState: ScaleState.UNSTABLE,
+      lastWeightGrams: 235,
+      lastWeightAt: receivedAt,
       actuatorInferredDoorState: ActuatorInferredDoorState.INFERRED_OPEN,
       lockActuatorState: 'UNLOCK_COMMAND_APPLIED',
     });
     const updated = await repository.findDeviceById(device.id);
     expect(updated?.scaleState).toBe(ScaleState.UNSTABLE);
+    expect(updated?.lastWeightGrams).toBe(235);
+    expect(updated?.lastWeightAt).toBe(receivedAt);
     expect(updated?.doorState).toBe('UNKNOWN');
     expect(updated?.lockVerified).toBe(false);
     expect(updated?.actuatorInferredDoorState).toBe(ActuatorInferredDoorState.INFERRED_OPEN);

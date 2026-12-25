@@ -34,6 +34,8 @@ export interface DeviceDto {
   actuatorInferredDoorState: ActuatorInferredDoorState;
   actuatorInferredDoorStateLabel: string;
   scaleState: ScaleState;
+  lastWeightGrams: number | null;
+  lastWeightAt: string | null;
   lockVerified: false;
   calibrationFactor: number;
   firmwareVersion: string | null;
@@ -57,6 +59,8 @@ export function toDeviceDto(device: DeviceRecord): DeviceDto {
     actuatorInferredDoorState: device.actuatorInferredDoorState,
     actuatorInferredDoorStateLabel: inferredStateLabel(device.actuatorInferredDoorState),
     scaleState: device.scaleState,
+    lastWeightGrams: device.lastWeightGrams,
+    lastWeightAt: device.lastWeightAt,
     lockVerified: false,
     calibrationFactor: device.calibrationFactor,
     firmwareVersion: device.firmwareVersion,

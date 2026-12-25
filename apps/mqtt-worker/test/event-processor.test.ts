@@ -207,6 +207,28 @@ describe('MQTT worker event processor', () => {
     expect(delivery?.lockVerified).toBe(false);
   });
 
+  it('updates live weight and timestamp from scale.reading events', async () => {
+    const repository = await workerRepository();
+    const processor = new WorkerEventProcessor({
+      repository,
+      config: workerTestConfig(),
+      logger: silentLogger(),
+    });
+    const reading = envelope('scale.reading', 'events/scale/reading', {
+      scaleState: 'READY',
+      weightGrams: 235,
+      stable: true,
+      capacityGrams: 20000,
+    });
+    const result = await processor.processMessage(reading.topic, reading.payload);
+    expect(result).toMatchObject({ ok: true, type: 'scale.reading' });
+    const device = await repository.findDeviceByCode('spb-001');
+    expect(device?.scaleState).toBe('READY');
+    expect(device?.lastWeightGrams).toBe(235);
+    expect(device?.lastWeightAt).not.toBeNull();
+    expect(Number.isNaN(Date.parse(device?.lastWeightAt ?? ''))).toBe(false);
+  });
+
   it('applies calibration results and answers sync requests from backend state', async () => {
     const repository = await workerRepository();
     const processor = new WorkerEventProcessor({

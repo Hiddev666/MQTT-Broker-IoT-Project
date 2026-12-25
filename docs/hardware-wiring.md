@@ -11,9 +11,9 @@
 
 | Function | ESP32 GPIO | Notes |
 |---|---:|---|
-| Relay IN | GPIO26 | Safe output candidate; confirm module polarity (active-low default in config) |
-| HX711 DT | GPIO4 | Verify no boot conflict on your board |
-| HX711 SCK | GPIO5 | Verify no boot conflict on your board |
+| Relay IN | GPIO17 | Active-low default in config; confirm module polarity |
+| HX711 DT | GPIO19 | Final wiring in `config.h` |
+| HX711 SCK | GPIO18 | Final wiring in `config.h` |
 | I2C SDA (LCD 16x2) | GPIO21 | Default ESP32 I2C SDA |
 | I2C SCL (LCD 16x2) | GPIO22 | Default ESP32 I2C SCL |
 | Keypad Row 1..4 | GPIO13, GPIO12, GPIO14, GPIO27 | GPIO12 is boot-sensitive on some boards; move if strap issue observed |
@@ -31,7 +31,7 @@
 ## HX711 + 20kg Load Cell
 - Load cell: 20kg
 - HX711 VCC: 3.3V/5V per module spec (prefer stable 3.3V logic compatible)
-- DT -> GPIO4, SCK -> GPIO5
+- DT -> GPIO19, SCK -> GPIO18 (per `SMARTBOX_PIN_HX711_DT` / `SMARTBOX_PIN_HX711_SCK` in `config.h`)
 - Calibration factor initial: `101.785` (tunable via dashboard command in future phases)
 
 ## Relay / Solenoid (SAFETY CRITICAL)
@@ -48,7 +48,7 @@
 - Firmware reports `actuatorInferredDoorState` (INFERRED_OPEN/CLOSED/UNKNOWN) as inference only
 
 ## Boot-safe requirement
-- GPIO26 initialized to LOCK level before Wi-Fi/MQTT starts
+- GPIO17 initialized to LOCK level before Wi-Fi/MQTT starts
 - No unlock pulse on boot/reset/brownout (must be tested repeatedly)
 - Solenoid must remain disconnected from automatic flow until Phase 4 gates pass
 

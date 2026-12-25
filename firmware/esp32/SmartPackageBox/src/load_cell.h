@@ -17,7 +17,11 @@ class LoadCell {
   bool isOverload() const { return reading_.state == ScaleState::OVERLOAD; }
 
  private:
+  static bool isValidRaw(long raw);
+  bool readValidBaseline(long& baseline);
   void updateState(uint32_t nowMs, float grams, int32_t raw);
+  void logFault(const char* reason, long raw, float grams);
+
   HX711 hx_;
   ScaleReading reading_;
   float calibrationFactor_ = SMARTBOX_HX711_CALIBRATION_FACTOR;
@@ -26,4 +30,5 @@ class LoadCell {
   float lastGrams_ = 0;
   uint32_t stableSinceMs_ = 0;
   uint32_t lastSampleMs_ = 0;
+  uint32_t lastFaultLogMs_ = 0;
 };

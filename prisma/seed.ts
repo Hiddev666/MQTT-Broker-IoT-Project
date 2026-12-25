@@ -7,7 +7,7 @@ async function main(): Promise<void> {
   const email = process.env.OWNER_EMAIL ?? 'owner@smartbox.local';
   const password = process.env.OWNER_PASSWORD ?? 'change-me-now';
   const deviceCode = process.env.DEVICE_CODE ?? 'spb-001';
-  const calibrationFactor = Number(process.env.HX711_CALIBRATION_FACTOR ?? 101.785);
+  const calibrationFactor = Number(process.env.HX711_CALIBRATION_FACTOR ?? 100.085);
 
   if (!Number.isFinite(calibrationFactor) || calibrationFactor <= 0) {
     throw new Error('HX711_CALIBRATION_FACTOR must be a positive number');

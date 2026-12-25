@@ -166,7 +166,7 @@ model Device {
   lastWeightGrams               Int?
   lastWeightAt                  DateTime?
   lockVerified                  Boolean                   @default(false)
-  calibrationFactor             Float                     @default(101.785)
+  calibrationFactor             Float                     @default(100.085)
   firmwareVersion               String?                   @db.VarChar(64)
   lastHealthAt                  DateTime?
   version                       Int                       @default(0)

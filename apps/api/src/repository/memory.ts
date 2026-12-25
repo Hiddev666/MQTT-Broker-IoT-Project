@@ -70,7 +70,7 @@ export class MemoryBackendRepository implements BackendRepository {
   private mutex: Promise<void> = Promise.resolve();
 
   constructor(options?: { deviceCode?: string; calibrationFactor?: number }) {
-    this.seedDevice(options?.deviceCode ?? 'spb-001', options?.calibrationFactor ?? 101.785);
+    this.seedDevice(options?.deviceCode ?? 'spb-001', options?.calibrationFactor ?? 100.085);
   }
 
   seedOwner(email: string, passwordHash: string): UserRecord {
@@ -88,7 +88,7 @@ export class MemoryBackendRepository implements BackendRepository {
     return clone(user);
   }
 
-  seedDevice(deviceCode: string, calibrationFactor = 101.785): void {
+  seedDevice(deviceCode: string, calibrationFactor = 100.085): void {
     const timestamp = nowIso();
     const device: DeviceRecord = {
       id: uuid(),

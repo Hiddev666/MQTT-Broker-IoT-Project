@@ -37,7 +37,7 @@ const apiConfigSchema = z.object({
   unlockWindowSeconds: numberValue.default(20),
   minPackageWeightGrams: numberValue.default(20),
   scaleCapacityGrams: numberValue.default(20000),
-  calibrationFactor: numberValue.default(101.785),
+  calibrationFactor: numberValue.default(100.085),
   q15RiskAccepted: booleanValue.default(false),
   doorStateSource: z.enum(['SOLENOID_INFERRED']).default('SOLENOID_INFERRED'),
   courierOtpEnabled: booleanValue.default(true),

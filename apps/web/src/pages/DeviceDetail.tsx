@@ -31,7 +31,7 @@ export function DeviceDetailPage({ deviceCodeParam }: DeviceDetailPageProps) {
   const [confirmTareEmpty, setConfirmTareEmpty] = useState(false);
   const [tareBusy, setTareBusy] = useState(false);
 
-  const [factorInput, setFactorInput] = useState('101.785');
+  const [factorInput, setFactorInput] = useState('100.085');
   const [confirmFactor, setConfirmFactor] = useState(false);
   const [factorBusy, setFactorBusy] = useState(false);
 
@@ -47,7 +47,7 @@ export function DeviceDetailPage({ deviceCodeParam }: DeviceDetailPageProps) {
         if (target) {
           const fresh = await api.getDevice(target.deviceCode);
           setDevice(fresh);
-          setFactorInput((prev) => (prev === '101.785' || showSpinner ? String(fresh.calibrationFactor) : prev));
+          setFactorInput((prev) => (prev === '100.085' || showSpinner ? String(fresh.calibrationFactor) : prev));
         } else {
           setDevice(null);
         }
@@ -230,7 +230,7 @@ export function DeviceDetailPage({ deviceCodeParam }: DeviceDetailPageProps) {
               <div className="kv-item">
                 <div className="kv-label">Calibration Factor</div>
                 <div className="kv-value mono">{device.calibrationFactor}</div>
-                <div className="kv-note">Default awal: 101.785 (kapasitas 20.000 g)</div>
+                <div className="kv-note">Default awal: 100.085 (kapasitas 20.000 g)</div>
               </div>
               <div className="kv-item">
                 <div className="kv-label">Door State (Fisik)</div>
@@ -312,7 +312,7 @@ export function DeviceDetailPage({ deviceCodeParam }: DeviceDetailPageProps) {
                     <Scale size={17} aria-hidden="true" />
                     Ubah Calibration Factor HX711
                   </h2>
-                  <p className="card-description">Factor awal: <code>101.785</code>. Hanya angka positif yang diizinkan.</p>
+                  <p className="card-description">Factor awal: <code>100.085</code>. Hanya angka positif yang diizinkan.</p>
                 </div>
               </div>
 

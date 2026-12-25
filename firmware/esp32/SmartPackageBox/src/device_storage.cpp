@@ -8,6 +8,10 @@ void DeviceStorage::begin() {
   hasCalibration_ = prefs.isKey("cal_factor");
   if (hasCalibration_) {
     calibrationFactor_ = prefs.getFloat("cal_factor", SMARTBOX_HX711_CALIBRATION_FACTOR);
+    // Legacy factor from the previous HX711 library; migrate to the validated HX711_ADC factor.
+    if (fabsf(calibrationFactor_ - 101.785f) < 0.001f) {
+      setCalibrationFactor(SMARTBOX_HX711_CALIBRATION_FACTOR);
+    }
   }
   // command cache is intentionally RAM-bounded for Phase 2; backend remains source of truth.
 }

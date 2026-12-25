@@ -30,7 +30,7 @@ describe('Phase 0 repository configuration', () => {
 
     expect(env).toContain('Q15_RISK_ACCEPTED=true');
     expect(env).toContain('MQTT_WS_PATH=/');
-    expect(env).toContain('HX711_CALIBRATION_FACTOR=101.785');
+    expect(env).toContain('HX711_CALIBRATION_FACTOR=100.085');
     expect(env).toContain('MQTT_TLS_VERIFY=true');
     expect(env).toContain('MQTT_PASSWORD=CHANGE_ME');
     expect(env).not.toContain('setInsecure');

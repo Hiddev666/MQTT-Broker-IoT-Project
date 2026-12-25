@@ -124,7 +124,7 @@ Catatan: mode `NODE_ENV=production` menolak secret yang masih `CHANGE_ME`/`devel
 | `MIN_PACKAGE_WEIGHT_G` | `20` | tunable |
 | `WEIGHT_STABLE_MS` | `2000` | tunable |
 | `SCALE_CAPACITY_G` | `20000` | load cell 20 kg (Q5) |
-| `HX711_CALIBRATION_FACTOR` | `101.785` | Q5, diubah via dashboard (ADR-017) |
+| `HX711_CALIBRATION_FACTOR` | `100.085` | Validasi bench HX711_ADC, diubah via dashboard (ADR-017) |
 | `DOOR_DEBOUNCE_MS` | `75` | tidak aktif tanpa reed |
 | `DOOR_STATE_SOURCE` | `SOLENOID_INFERRED` | Q15=C, bukan sensor |
 | `Q15_RISK_ACCEPTED` | `false` di schema; `true` di `.env.example` | waiver ditandatangani 20 Des 2026 |

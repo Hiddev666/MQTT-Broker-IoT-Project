@@ -47,7 +47,7 @@ Phase 2 code is implemented as a **foundation**. Hardware/WSS live validation is
 - stable/unstable detection (`SMARTBOX_WEIGHT_STABLE_MS`)
 - overload > 20000g => `OVERLOAD`
 - disconnect/fault => `FAULT`
-- calibration factor default `101.785`
+- calibration factor default `100.085` (library `HX711_ADC`)
 
 ## Safety / gate checks (must pass before Phase 4)
 - [ ] Relay default locked at boot/reset/power cycle (repeat 10x)

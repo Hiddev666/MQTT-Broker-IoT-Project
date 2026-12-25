@@ -1,11 +1,13 @@
 ﻿#pragma once
 #include <Arduino.h>
-#include <HX711.h>
+#include <HX711_ADC.h>
 #include "app_state.h"
 #include "config.h"
 
 class LoadCell {
  public:
+  LoadCell() : hx_(SMARTBOX_PIN_HX711_DT, SMARTBOX_PIN_HX711_SCK) {}
+
   void begin();
   void tick(uint32_t nowMs);
   bool tare(uint32_t nowMs);
@@ -17,15 +19,12 @@ class LoadCell {
   bool isOverload() const { return reading_.state == ScaleState::OVERLOAD; }
 
  private:
-  static bool isValidRaw(long raw);
-  bool readValidBaseline(long& baseline);
   void updateState(uint32_t nowMs, float grams, int32_t raw);
-  void logFault(const char* reason, long raw, float grams);
+  void logFault(const char* reason);
 
-  HX711 hx_;
+  HX711_ADC hx_;
   ScaleReading reading_;
   float calibrationFactor_ = SMARTBOX_HX711_CALIBRATION_FACTOR;
-  long offset_ = 0;
   bool ready_ = false;
   float lastGrams_ = 0;
   uint32_t stableSinceMs_ = 0;

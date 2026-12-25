@@ -32,7 +32,7 @@
 - Load cell: 20kg
 - HX711 VCC: 3.3V/5V per module spec (prefer stable 3.3V logic compatible)
 - DT -> GPIO19, SCK -> GPIO18 (per `SMARTBOX_PIN_HX711_DT` / `SMARTBOX_PIN_HX711_SCK` in `config.h`)
-- Calibration factor initial: `101.785` (tunable via dashboard command in future phases)
+- Calibration factor initial: `100.085` (validated with `HX711_ADC` lib; tunable via dashboard command)
 
 ## Relay / Solenoid (SAFETY CRITICAL)
 - Solenoid: 12V, power-to-unlock

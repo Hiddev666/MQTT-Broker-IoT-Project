@@ -257,6 +257,7 @@ static void handleCommand(const String& topic, const String& payload) {
   if (cmd.type == "sync.response") {
     storage.markProcessedCommand(cmd.commandId);
     syncCompleted = true;
+    display.finishBootStage();
     Diagnostics::info("sync", "sync response received");
     if (state == DeviceState::CONNECTING || state == DeviceState::RECOVERY_REQUIRED) {
       setState(DeviceState::IDLE_LOCKED, "sync_ok");
@@ -394,11 +395,24 @@ static void handleFinishCheck() {
   publishFinishRequest(reading);
 }
 
+static void updateBootStageDisplay() {
+  if (!display.bootStageActive()) return;
+  if (!wifi.connected()) {
+    display.showBootStage(BootStage::WIFI_CONNECTING);
+  } else if (!clockReady) {
+    display.showBootStage(BootStage::NTP_SYNC);
+  } else if (!mqtt.connected()) {
+    display.showBootStage(mqtt.wsReady() ? BootStage::WSS_HANDSHAKE : BootStage::WSS_CONNECTING);
+  } else {
+    display.showBootStage(BootStage::MQTT_CONNECTED);
+  }
+}
+
 void setup() {
-  Diagnostics::begin(); // start log capture before boot-safe to mirror all boot logs to LCD
   lockController.beginSafe(); // boot-safe before network
+  Diagnostics::begin();
   storage.begin();
-  display.begin(); // attaches LCD boot-log mirror and flushes buffered boot lines
+  display.begin(); // staged boot/WiFi/WSS/MQTT progress on LCD
   doorSensor.begin();
   keypad.begin();
   loadCell.begin();
@@ -406,6 +420,7 @@ void setup() {
     loadCell.setCalibrationFactor(storage.calibrationFactor());
   }
 
+  display.showBootStage(BootStage::WIFI_CONNECTING);
   wifi.begin();
   mqtt.begin(onMqttMessage);
 
@@ -419,10 +434,10 @@ void setup() {
 
 void loop() {
   const uint32_t now = millis();
-  display.tickBootLog(now);
   wifi.tick(now);
   ensureClock();
   mqtt.tick(now, wifi.connected());
+  updateBootStageDisplay();
   lockController.tick(now);
   doorSensor.tick(now);
   loadCell.tick(now);
@@ -437,7 +452,6 @@ void loop() {
     }
     syncCompleted = false;
   } else if (mqtt.consumeSyncDue()) {
-    display.finishBootLog(); // boot/MQTT connect logs shown; return to normal LCD display after drain
     publishStatus(true);
     publishHealth();
     publishDoorAndActuator();

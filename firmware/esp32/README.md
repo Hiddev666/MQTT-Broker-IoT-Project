@@ -27,9 +27,10 @@
 - Real credentials belong in device NVS/provisioning flow (or local uncommitted `src/secrets.h` for bench test only).
 - Public MQTT endpoint is fixed in `src/config.h`: `wss://mqtt.wahidaziz.space:443/`, TLS verification enabled, root CA = Let's Encrypt **ISRG Root X1** (verified against the live `mqtt.wahidaziz.space` chain).
 
-## LCD boot log
-- From boot until MQTT is connected/subscribed, all `Diagnostics` lines (INFO/WARN/ERROR/STATE) are mirrored to the 16x2 LCD, scrolling long lines and coalescing duplicates.
-- After MQTT connects and the boot backlog drains, the LCD returns to the normal state display. Serial output remains unchanged.
+## LCD boot stages
+- During boot/connection the 16x2 LCD shows staged milestones only (no raw log flood):
+  `SmartBox Boot / Boot safe / OK` → `WiFi / Menghubungkan...` → `WiFi OK / Sinkron jam NTP` → `WSS / Menghubungkan...` → `WSS / TLS + WS upgrade` → `MQTT / Terhubung`.
+- After `sync.response`, the LCD returns to normal state display. Full diagnostics remain on Serial Monitor (115200).
 
 ## MQTT (Phase 2)
 - Endpoint: `wss://mqtt.wahidaziz.space:443/` (path `/` default, configurable)

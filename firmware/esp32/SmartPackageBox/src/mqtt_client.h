@@ -15,6 +15,7 @@ class MqttClient {
   bool publish(const String& topic, const String& payload, bool retained=false, uint8_t qos=1);
   bool connected() const;
   ConnectionStage stage() const { return stage_; }
+  bool wsReady() const { return ws_.wsConnected(); }
   const String& lastError() const { return ws_.lastError(); }
   bool consumeSyncDue();
 

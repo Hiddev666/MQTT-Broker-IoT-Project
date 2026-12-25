@@ -24,6 +24,7 @@ class KeypadInput {
   bool submitReady_ = false;
   bool finishPressed_ = false;
   uint32_t lastInputMs_ = 0;
-  uint32_t lastScanMs_ = 0;
-  char lastKey_ = 0;
+  char candidate_ = 0;
+  uint32_t candidateSinceMs_ = 0;
+  char debouncedKey_ = 0;
 };

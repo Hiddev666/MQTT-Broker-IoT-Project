@@ -33,6 +33,7 @@ static String lastFinishRequestId = "";
 static uint32_t stateEnteredMs = 0;
 static uint32_t lastHealthMs = 0;
 static uint32_t lastTelemetryMs = 0;
+static uint8_t lastShownOtpDigits = 255;
 static bool clockReady = false;
 static bool syncCompleted = false;
 
@@ -41,6 +42,7 @@ static void setState(DeviceState next, const char* reason) {
   Diagnostics::state(state, next, reason);
   state = next;
   stateEnteredMs = millis();
+  lastShownOtpDigits = 255; // force OTP prompt refresh on next OTP_INPUT
   display.showState(state);
 }
 
@@ -320,13 +322,12 @@ static void onMqttMessage(const String& topic, const String& payload) {
 }
 
 static void handleKeypad() {
-  keypad.tick(millis());
-
   if (keypad.isIdleExpired(millis())) {
     keypad.clearBuffer();
     Diagnostics::info("keypad", "OTP buffer cleared by idle timeout");
     if (state == DeviceState::OTP_INPUT) {
       display.showOtpPrompt(0);
+      lastShownOtpDigits = 0;
     }
   }
 
@@ -334,7 +335,12 @@ static void handleKeypad() {
     setState(DeviceState::OTP_INPUT, "otp_input_started");
   }
   if (state == DeviceState::OTP_INPUT) {
-    display.showOtpPrompt((uint8_t)keypad.length());
+    // Only touch I2C LCD when the digit count changes; continuous writes steal loop time.
+    const uint8_t digits = (uint8_t)keypad.length();
+    if (digits != lastShownOtpDigits) {
+      display.showOtpPrompt(digits);
+      lastShownOtpDigits = digits;
+    }
   }
 
   if (keypad.hasSubmit()) {
@@ -434,6 +440,7 @@ void setup() {
 
 void loop() {
   const uint32_t now = millis();
+  keypad.tick(now); // sample matrix before network/TLS work that may block
   wifi.tick(now);
   ensureClock();
   mqtt.tick(now, wifi.connected());

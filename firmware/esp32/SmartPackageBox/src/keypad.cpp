@@ -1,9 +1,9 @@
 ﻿#include "keypad.h"
 #include "diagnostics.h"
 
-// 4x4 keypad default wiring (adjust in wiring doc / config as needed)
-static const uint8_t ROW_PINS[SMARTBOX_KEYPAD_ROWS] = {13, 12, 14, 27};
-static const uint8_t COL_PINS[SMARTBOX_KEYPAD_COLS] = {33, 32, 15, 25};
+// 4x4 keypad pin order matches docs/hardware-wiring.md and the validated bench sketch.
+static const uint8_t ROW_PINS[SMARTBOX_KEYPAD_ROWS] = SMARTBOX_KEYPAD_ROW_PINS;
+static const uint8_t COL_PINS[SMARTBOX_KEYPAD_COLS] = SMARTBOX_KEYPAD_COL_PINS;
 static const char KEYMAP[SMARTBOX_KEYPAD_ROWS][SMARTBOX_KEYPAD_COLS] = {
   {'1','2','3','A'},
   {'4','5','6','B'},
@@ -20,6 +20,9 @@ void KeypadInput::begin() {
     pinMode(COL_PINS[c], INPUT_PULLUP);
   }
   clearBuffer();
+  candidate_ = 0;
+  candidateSinceMs_ = 0;
+  debouncedKey_ = 0;
 }
 
 void KeypadInput::clearBuffer() {
@@ -31,7 +34,7 @@ void KeypadInput::clearBuffer() {
 char KeypadInput::scanKey() {
   for (uint8_t r = 0; r < SMARTBOX_KEYPAD_ROWS; r++) {
     digitalWrite(ROW_PINS[r], LOW);
-    delayMicroseconds(200);
+    delayMicroseconds(SMARTBOX_KEYPAD_SCAN_SETTLE_US);
     for (uint8_t c = 0; c < SMARTBOX_KEYPAD_COLS; c++) {
       if (digitalRead(COL_PINS[c]) == LOW) {
         digitalWrite(ROW_PINS[r], HIGH);
@@ -48,16 +51,29 @@ void KeypadInput::pushDigit(char c, uint32_t nowMs) {
     buffer_[bufferLen_++] = c;
     buffer_[bufferLen_] = 0;
     lastInputMs_ = nowMs;
+    char msg[48];
+    snprintf(msg, sizeof(msg), "digit accepted (len=%u, value redacted)", (unsigned)bufferLen_);
+    Diagnostics::info("keypad", msg);
   }
 }
 
 void KeypadInput::tick(uint32_t nowMs) {
-  if (nowMs - lastScanMs_ < 40) return; // debounce scan rate
-  lastScanMs_ = nowMs;
-  char key = scanKey();
-  if (key == 0) { lastKey_ = 0; return; }
-  if (key == lastKey_) return; // simple debounce (edge)
-  lastKey_ = key;
+  // Scan every loop iteration; debounce by requiring a stable press/release instead
+  // of skipping scans on a fixed 40 ms cadence (which drops short taps).
+  const char key = scanKey();
+  if (key != candidate_) {
+    candidate_ = key;
+    candidateSinceMs_ = nowMs;
+    return;
+  }
+  if (nowMs - candidateSinceMs_ < SMARTBOX_KEYPAD_DEBOUNCE_MS) return;
+
+  if (key == 0) {
+    debouncedKey_ = 0; // stable release: next press of the same key is accepted
+    return;
+  }
+  if (key == debouncedKey_) return; // held key: emit one event
+  debouncedKey_ = key;
   lastInputMs_ = nowMs;
 
   if (key >= '0' && key <= '9') {

@@ -88,9 +88,17 @@
 #define SMARTBOX_LCD_COLS 16
 #define SMARTBOX_LCD_ROWS 2
 
-// Keypad 4x4
+// Keypad 4x4 (pin order MUST match docs/hardware-wiring.md and the validated bench sketch)
 #define SMARTBOX_KEYPAD_ROWS 4
 #define SMARTBOX_KEYPAD_COLS 4
+#ifndef SMARTBOX_KEYPAD_ROW_PINS
+#define SMARTBOX_KEYPAD_ROW_PINS {13, 12, 14, 27}
+#endif
+#ifndef SMARTBOX_KEYPAD_COL_PINS
+#define SMARTBOX_KEYPAD_COL_PINS {26, 25, 33, 32}
+#endif
+#define SMARTBOX_KEYPAD_DEBOUNCE_MS 20
+#define SMARTBOX_KEYPAD_SCAN_SETTLE_US 500
 
 // Relay polarity (configurable; Q2)
 #ifndef SMARTBOX_RELAY_ACTIVE_LOW

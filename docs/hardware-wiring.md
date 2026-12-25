@@ -17,7 +17,7 @@
 | I2C SDA (LCD 16x2) | GPIO21 | Default ESP32 I2C SDA |
 | I2C SCL (LCD 16x2) | GPIO22 | Default ESP32 I2C SCL |
 | Keypad Row 1..4 | GPIO13, GPIO12, GPIO14, GPIO27 | GPIO12 is boot-sensitive on some boards; move if strap issue observed |
-| Keypad Col 1..4 | GPIO33, GPIO32, GPIO15, GPIO25 | GPIO15 boot strap caution; validate on boot |
+| Keypad Col 1..4 | GPIO26, GPIO25, GPIO33, GPIO32 | Urutan ini sudah tervalidasi dengan sketch uji 4x4; jangan ditukar tanpa menyelaraskan `config.h` |
 
 ## LCD 16x2 I2C
 - Address: `0x27` (common) or `0x20/0x3F` depending module; confirm with I2C scanner
@@ -25,7 +25,8 @@
 - SDA/SCL to GPIO21/GPIO22
 
 ## Keypad 4x4 (matrix)
-- 4 rows + 4 cols mapped in `firmware/esp32/SmartPackageBox/src/keypad.cpp`
+- Pin rows/cols didefinisikan di `firmware/esp32/SmartPackageBox/src/config.h` (`SMARTBOX_KEYPAD_ROW_PINS` / `SMARTBOX_KEYPAD_COL_PINS`) dan dipakai oleh `firmware/esp32/SmartPackageBox/src/keypad.cpp`
+- Kolom `GPIO26, GPIO25, GPIO33, GPIO32` harus sama dengan sketch uji Keypad.h yang sudah terbukti responsif; urutan kolom menentukan pemetaan `KEYMAP` (`1,2,3,A` / ... / `*,0,#,D`)
 - Keys: digits, `*` clear, `#` submit, `A` finish, `B/C/D` no-op (dashboard-only calibration)
 
 ## HX711 + 20kg Load Cell

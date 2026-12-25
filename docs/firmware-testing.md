@@ -35,6 +35,9 @@ Phase 2 code is implemented as a **foundation**. Hardware/WSS live validation is
 - `delivery.finish-request` only when stable + >= min weight + <= capacity
 
 ## Keypad checks
+- Verifikasi pin map: rows `{13,12,14,27}`, cols `{26,25,33,32}` (sama dengan sketch uji `Keypad.h`); tekan **setiap** tombol 0–9, `*`, `#`, `A`, `B`, `C`, `D` satu per satu dan cocokkan dengan log `digit accepted (len=N, value redacted)` / aksi kunci — tidak ada tombol yang mati atau salah petakan
+- Respons tap cepat (~30–50 ms, 6 digit berturut-turut) tidak ada digit yang terlewat; `#` langsung memicu `OTP submit requested`
+- Debounce: tekan tahan satu tombol hanya menghasilkan satu event; tekan berulang dengan jeda ≥30 ms tetap terbaca semua
 - Digits append to 6-char buffer
 - `*` clears buffer
 - `#` submits only when 6 digits

@@ -2,11 +2,18 @@
 
 - Board: **ESP32 WROOM-32 (ESP32 Dev Module)**
 - Framework: **Arduino (Arduino IDE / Arduino CLI)**
-- Phase: **2 - foundation (no physical unlock in transactional flow)**
+- Phase: **4 - physical delivery (Q15=C, solenoid-inferred door state)**
 
-## Safety gates (default ON)
-- `SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW=0`
-- `SMARTBOX_Q15_RISK_ACCEPTED=0`
+## Safety gates (owner-authorized Phase 4 build)
+- `SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW=1`
+- `SMARTBOX_Q15_RISK_ACCEPTED=1` (Q15=C waiver signed 2026-12-20)
+- `SMARTBOX_FLYBACK_INSTALLED=1` (flyback/TVS installed)
+- All three default to `1` in `src/config.h` via `#ifndef`, and can be forced back to `0`
+  with Arduino CLI build defines (`-D SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW=0` etc.)
+  for bench/mock-only builds. On the physical box they must stay `1`, matching
+  `FLYBACK_INSTALLED=true` and `Q15_RISK_ACCEPTED=true` on the server `.env`;
+  otherwise a valid `access.grant` is acked as `physical_gate_blocked` and the LCD
+  remains on `Verifikasi...`.
 - `doorState` is always `UNKNOWN` (no reed switch)
 - Actuator state is reported as **`actuatorInferredDoorState`** (`INFERRED_OPEN/CLOSED/UNKNOWN`) and **must not be treated as door proof**
 - `lockVerified` is always `false` (no lock-position sensor)
@@ -41,4 +48,4 @@
 
 ## Important
 - This phase is for foundation + mock/integration readiness.
-- **Do not connect solenoid to automatic transactional flow** until Phase 4 gates pass (flyback/TVS, boot-safe tests, waiver Q15=C, owner confirmation).
+- Transactional solenoid unlock is enabled only after Phase 4 gates pass (flyback/TVS, boot-safe tests, waiver Q15=C, owner confirmation); for bench/mock-only builds set `SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW=0` via build defines.

@@ -198,12 +198,18 @@ static void handleCommand(const String& topic, const String& payload) {
     if (!canAcceptUnlock()) {
       storage.markProcessedCommand(cmd.commandId);
       publishAccessAck(cmd.commandId, cmd.transactionId, false, "device_not_ready");
+      if (state == DeviceState::OTP_VERIFYING || state == DeviceState::OTP_INPUT) {
+        setState(DeviceState::RECOVERY_REQUIRED, "grant_device_not_ready");
+      }
       return;
     }
     if (!physicalFlowEnabled()) {
       storage.markProcessedCommand(cmd.commandId);
       Diagnostics::warn("gate", "physical flow blocked (waiver/flyback/build gate)");
       publishAccessAck(cmd.commandId, cmd.transactionId, false, "physical_gate_blocked");
+      if (state == DeviceState::OTP_VERIFYING || state == DeviceState::OTP_INPUT) {
+        setState(DeviceState::RECOVERY_REQUIRED, "grant_physical_gate_blocked");
+      }
       return;
     }
     storage.markProcessedCommand(cmd.commandId);
@@ -484,6 +490,10 @@ void loop() {
     publishScale();
   }
 
+  if (state == DeviceState::OTP_VERIFYING && (now - stateEnteredMs > SMARTBOX_OTP_VERIFY_TIMEOUT_MS)) {
+    Diagnostics::warn("otp", "verification timeout; leaving OTP_VERIFYING");
+    setState(DeviceState::RECOVERY_REQUIRED, "verify_timeout");
+  }
   if (state == DeviceState::UNLOCKING && (now - stateEnteredMs > 1000)) {
     if (lockController.isEnergized()) {
       setState(DeviceState::WAITING_DOOR_OPEN, "unlock_window");

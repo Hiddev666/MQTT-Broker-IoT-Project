@@ -56,6 +56,7 @@
 #define SMARTBOX_HEALTH_PUBLISH_MS 15000
 #define SMARTBOX_TELEMETRY_PUBLISH_MS 3000
 #define SMARTBOX_OTP_IDLE_CLEAR_MS 15000
+#define SMARTBOX_OTP_VERIFY_TIMEOUT_MS 30000
 #define SMARTBOX_COMMAND_DEDUP_CACHE_SIZE 16
 
 // Door / actuator (Q15=C: no reed switch, inferred actuator state only)
@@ -108,14 +109,17 @@
 // Safety gates
 // Physical actuation is allowed only when waiver is accepted, flyback protection is installed,
 // and the build explicitly enables the physical unlock flow.
+// Owner-authorized Phase 4 build: Q15=C waiver signed 2026-12-20
+// (docs/planning/04-risk-acceptance-door-state.md) and flyback/TVS installed.
+// Keep overridable via build defines (-D...=0) for bench/mock-only builds.
 #ifndef SMARTBOX_Q15_RISK_ACCEPTED
-#define SMARTBOX_Q15_RISK_ACCEPTED 0
+#define SMARTBOX_Q15_RISK_ACCEPTED 1
 #endif
 #ifndef SMARTBOX_FLYBACK_INSTALLED
-#define SMARTBOX_FLYBACK_INSTALLED 0
+#define SMARTBOX_FLYBACK_INSTALLED 1
 #endif
 #ifndef SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW
-#define SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW 0
+#define SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW 1
 #endif
 // Component-testing actuator control (dashboard menu). Enable only when relay/solenoid
 // wiring and flyback/TVS protection are installed. This is independent from the

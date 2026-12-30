@@ -130,7 +130,7 @@ Catatan: mode `NODE_ENV=production` menolak secret yang masih `CHANGE_ME`/`devel
 | `Q15_RISK_ACCEPTED` | `false` di schema; `true` di `.env.example` | waiver ditandatangani 20 Des 2026 |
 | `RELAY_TRIGGER_MODE` | `ACTIVE_LOW` | Q2, configurable high/low |
 | `SOLENOID_POWER_MODE` | `POWER_TO_UNLOCK` | Q2 |
-| `FLYBACK_INSTALLED` | `false` | wajib `true` sebelum Phase 4 |
+| `FLYBACK_INSTALLED` | `true` di `.env.example`; `false` di schema | wajib `true` sebelum Phase 4; firmware `SMARTBOX_FLYBACK_INSTALLED=1` |
 | `COURIER_OTP_ENABLED` | `true` | Q7 |
 | `CALIBRATION_VIA_DASHBOARD` | `true` | Q12 |
 | `LCD` | 16x2 I2C | hardware MVP |

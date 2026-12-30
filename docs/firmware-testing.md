@@ -10,7 +10,8 @@ Phase 2 code is implemented as a **foundation**. Hardware/WSS live validation is
   - Boot-safe lock init in `setup()` path (`lockController.beginSafe()` before Wi-Fi/MQTT)
   - OTP payload not logged (redacted diagnostics helpers)
   - Q15=C: `doorState` fixed to `UNKNOWN`, separate `actuatorInferredDoorState`
-  - Unlock blocked by safety gates (`SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW` + `SMARTBOX_Q15_RISK_ACCEPTED`)
+  - Unlock gated by `SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW` + `SMARTBOX_Q15_RISK_ACCEPTED` + `SMARTBOX_FLYBACK_INSTALLED` (enabled for the owner-authorized Phase 4 build; override to 0 via build defines for mock-only builds)
+  - `OTP_VERIFYING` leaves via `access.grant`/`access.reject` or `SMARTBOX_OTP_VERIFY_TIMEOUT_MS` (never stuck indefinitely)
 
 ## Required on-device spike (blocking for Phase 2 exit confidence)
 1. Flash ESP32 WROOM-32 with Arduino IDE.
@@ -61,7 +62,12 @@ Phase 2 code is implemented as a **foundation**. Hardware/WSS live validation is
 - [ ] Mechanical override available
 - [ ] Q15 risk acceptance signed (`docs/planning/04-risk-acceptance-door-state.md`) before Phase 4
 
+## Troubleshooting: LCD stuck di "Verifikasi... Mohon tunggu"
+Jika dashboard sudah `ACCESS_GRANTED` tetapi LCD tetap `Verifikasi...` dan relay/solenoid tidak bergerak, cek `DeviceEvent` untuk `access.ack`:
+- `reason: "physical_gate_blocked"` → firmware build masih mematikan `SMARTBOX_Q15_RISK_ACCEPTED`, `SMARTBOX_FLYBACK_INSTALLED`, atau `SMARTBOX_ALLOW_PHYSICAL_UNLOCK_FLOW`. Rebuild/flash firmware dengan ketiga gate = `1` (dan set `FLYBACK_INSTALLED=true` di `.env` server agar konsisten).
+- `reason: "device_not_ready"` → perangkat belum menerima `sync.response` atau scale dalam kondisi `FAULT`/`OVERLOAD`.
+- Tidak ada `access.ack` sama sekali → cek subscription `smartbox/v1/spb-001/commands/#` dan log outbox worker; sejak perbaikan ini `OTP_VERIFYING` otomatis keluar setelah `SMARTBOX_OTP_VERIFY_TIMEOUT_MS` (30 detik) ke `RECOVERY_REQUIRED`.
+
 ## Known limitation (Phase 2)
 - WebSocket MQTT client is a minimal custom wrapper for Arduino (`WiFiClientSecure` + WS framing). It requires real-device validation against Cloudflare/Mosquitto path `/`.
 - PubSubClient is used for MQTT protocol handling; QoS/flow should be validated on-device.
-- No physical unlock is performed by default.

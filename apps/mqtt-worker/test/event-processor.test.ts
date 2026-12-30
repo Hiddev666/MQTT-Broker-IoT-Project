@@ -48,6 +48,25 @@ function envelope(
 }
 
 describe('MQTT worker event processor', () => {
+  it('verifies OTP when transactionId is null (pre-grant) by resolving active delivery for device', async () => {
+    const repository = await workerRepository();
+    const config = workerTestConfig();
+    const processor = new WorkerEventProcessor({ repository, config, logger: silentLogger() });
+    const { id } = await issueDelivery(repository);
+    const verify = envelope(
+      'otp.verify-request',
+      'events/otp/verify-request',
+      { otpCode: '123456', inputSource: 'KEYPAD' },
+      null,
+      uuid(),
+    );
+
+    const result = await processor.processMessage(verify.topic, verify.payload);
+    expect(result).toMatchObject({ ok: true, duplicate: false, type: 'otp.verify-request' });
+    expect((await repository.getDelivery(id))?.status).toBe(DeliveryStatus.ACCESS_GRANTED);
+    expect(repository.listCommandOutbox()).toHaveLength(1);
+    expect(repository.listCommandOutbox()[0]?.topic).toBe('smartbox/v1/spb-001/commands/access/grant');
+  });
   it('handles OTP verification once and queues a grant command on the device code topic', async () => {
     const repository = await workerRepository();
     const config = workerTestConfig();

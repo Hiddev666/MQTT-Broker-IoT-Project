@@ -173,10 +173,12 @@ export interface OtpPolicy {
 
 export interface VerifyOtpInput {
   deviceId: string;
-  transactionId: string;
-  candidateHash: string;
+  /** Delivery/transaction UUID; null means "resolve active delivery for device" (pre-grant OTP flow). */
+  transactionId: string | null;
   now: IsoTimestamp;
   policy: OtpPolicy;
+  /** Computes a candidate OTP hash for a concrete delivery id (hash is bound to delivery id). */
+  verifyCandidate: (deliveryId: string) => string;
   command: {
     commandId: string;
     messageId: string;

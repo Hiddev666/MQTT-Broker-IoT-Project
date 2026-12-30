@@ -40,7 +40,7 @@ describe('MemoryBackendRepository', () => {
     const result = await repository.verifyOtp({
       deviceId: device.id,
       transactionId: id,
-      candidateHash: hashOtp('123456', OTP_SECRET, id),
+      verifyCandidate: (deliveryId: string) => hashOtp('123456', OTP_SECRET, deliveryId),
       now: now.toISOString(),
       policy: { maxAttempts: 5, lockoutSeconds: 60, unlockWindowSeconds: 20 },
       command: {
@@ -72,7 +72,7 @@ describe('MemoryBackendRepository', () => {
       lastResult = await repository.verifyOtp({
         deviceId: device.id,
         transactionId: id,
-        candidateHash: hashOtp('999999', OTP_SECRET, id),
+        verifyCandidate: (deliveryId: string) => hashOtp('999999', OTP_SECRET, deliveryId),
         now: now.toISOString(),
         policy: { maxAttempts: 5, lockoutSeconds: 60, unlockWindowSeconds: 20 },
         command: {
@@ -104,7 +104,7 @@ describe('MemoryBackendRepository', () => {
     const input = {
       deviceId: device.id,
       transactionId: id,
-      candidateHash: hashOtp('123456', OTP_SECRET, id),
+      verifyCandidate: (deliveryId: string) => hashOtp('123456', OTP_SECRET, deliveryId),
       now: now.toISOString(),
       policy: { maxAttempts: 5, lockoutSeconds: 60, unlockWindowSeconds: 20 },
       command: {
@@ -163,7 +163,7 @@ describe('MemoryBackendRepository', () => {
     await repository.verifyOtp({
       deviceId: device.id,
       transactionId: id,
-      candidateHash: hashOtp('123456', OTP_SECRET, id),
+      verifyCandidate: (deliveryId: string) => hashOtp('123456', OTP_SECRET, deliveryId),
       now: now.toISOString(),
       policy: { maxAttempts: 5, lockoutSeconds: 60, unlockWindowSeconds: 20 },
       command: {

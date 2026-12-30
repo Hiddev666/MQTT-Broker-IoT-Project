@@ -111,12 +111,11 @@ export class DeliveryService {
 
   async verifyOtp(input: {
     deviceId: string;
-    transactionId: string;
+    transactionId: string | null;
     otpCode: string;
     messageId: string;
     sentAt: string;
   }): Promise<Awaited<ReturnType<BackendRepository['verifyOtp']>>> {
-    const candidateHash = hashOtp(input.otpCode, this.config.otpHmacSecret, input.transactionId);
     const command: VerifyOtpCommandInput = {
       messageId: input.messageId,
       sentAt: input.sentAt,
@@ -127,13 +126,13 @@ export class DeliveryService {
     return this.repository.verifyOtp({
       deviceId: input.deviceId,
       transactionId: input.transactionId,
-      candidateHash,
       now: now.toISOString(),
       policy: {
         maxAttempts: this.config.otpMaxAttempts,
         lockoutSeconds: this.config.otpLockoutSeconds,
         unlockWindowSeconds: this.config.unlockWindowSeconds,
       },
+      verifyCandidate: (deliveryId) => hashOtp(input.otpCode, this.config.otpHmacSecret, deliveryId),
       command: {
         commandId: uuid(),
         messageId: command.messageId,

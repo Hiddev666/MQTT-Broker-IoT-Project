@@ -20,12 +20,17 @@ export const isoUtcStringSchema = z
 
 export const jsonRecordSchema = z.record(z.string(), z.unknown());
 
+const nullableTransactionIdSchema = z.preprocess(
+  (value) => (value === '' ? null : value),
+  uuidSchema.nullable(),
+);
+
 export const mqttEnvelopeBaseSchema = z
   .object({
     schemaVersion: z.literal(SCHEMA_VERSION),
     messageId: uuidSchema,
     deviceId: deviceIdSchema,
-    transactionId: uuidSchema.nullable(),
+    transactionId: nullableTransactionIdSchema,
     sentAt: isoUtcStringSchema,
     type: z.string().min(1),
     data: jsonRecordSchema,

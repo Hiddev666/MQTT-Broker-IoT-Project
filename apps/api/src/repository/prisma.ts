@@ -446,7 +446,25 @@ export class PrismaBackendRepository implements BackendRepository {
 
   async verifyOtp(input: VerifyOtpInput): Promise<VerifyOtpResult> {
     return this.client.$transaction(async (tx) => {
-      const deliveryRow = await tx.delivery.findUnique({ where: { id: input.transactionId } });
+      let deliveryRow;
+      if (input.transactionId) {
+        deliveryRow = await tx.delivery.findUnique({ where: { id: input.transactionId } });
+      } else {
+        // Pre-grant flow: device submits OTP without knowing delivery id; resolve active delivery for device.
+        const rows = await tx.delivery.findMany({
+          where: { deviceId: input.deviceId, status: { in: ACTIVE_DELIVERY_STATUSES as DbDeliveryStatus[] } },
+          orderBy: { createdAt: 'desc' },
+          take: 2,
+        });
+        if (rows.length === 1) {
+          deliveryRow = rows[0];
+        } else if (rows.length > 1) {
+          // Ambiguous (should not happen due to unique active constraint) - reject safely.
+          return { ok: false, reason: AccessRejectReason.TRANSACTION_MISMATCH, remainingAttempts: 0, delivery: null, command: null };
+        } else {
+          deliveryRow = null;
+        }
+      }
       if (!deliveryRow) {
         return this.rejectOtpInTx(tx, input, AccessRejectReason.NO_ACTIVE_TRANSACTION, 0, null);
       }
@@ -494,7 +512,8 @@ export class PrismaBackendRepository implements BackendRepository {
         return this.rejectOtpInTx(tx, input, AccessRejectReason.OTP_LOCKED_OUT, delivery.otpAttemptCount, delivery);
       }
 
-      if (!safeEqualHex(delivery.otpHash, input.candidateHash)) {
+      const candidateHash = input.verifyCandidate(delivery.id);
+      if (!safeEqualHex(delivery.otpHash, candidateHash)) {
         const attempts = delivery.otpAttemptCount + 1;
         const lockedOut = attempts >= input.policy.maxAttempts;
         await tx.delivery.update({

@@ -370,7 +370,19 @@ export class MemoryBackendRepository implements BackendRepository {
 
   async verifyOtp(input: VerifyOtpInput): Promise<VerifyOtpResult> {
     return this.exclusive(() => {
-      const delivery = this.deliveries.get(input.transactionId);
+      let delivery: DeliveryRecord | undefined;
+      if (input.transactionId) {
+        delivery = this.deliveries.get(input.transactionId);
+      } else {
+        // Pre-grant flow: resolve the single active delivery for the device.
+        const matches = [...this.deliveries.values()]
+          .filter((item) => item.deviceId === input.deviceId && isActiveDeliveryStatus(item.status))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        if (matches.length > 1) {
+          return { ok: false, reason: AccessRejectReason.TRANSACTION_MISMATCH, remainingAttempts: 0, delivery: null, command: null };
+        }
+        delivery = matches[0];
+      }
       if (!delivery) {
         return this.rejectOtp(input, AccessRejectReason.NO_ACTIVE_TRANSACTION, 0, null);
       }
@@ -408,7 +420,8 @@ export class MemoryBackendRepository implements BackendRepository {
         return this.rejectOtp(input, AccessRejectReason.OTP_LOCKED_OUT, delivery.otpAttemptCount, delivery);
       }
 
-      if (!safeEqualHex(delivery.otpHash, input.candidateHash)) {
+      const candidateHash = input.verifyCandidate(delivery.id);
+      if (!safeEqualHex(delivery.otpHash, candidateHash)) {
         delivery.otpAttemptCount += 1;
         delivery.version += 1;
         delivery.updatedAt = input.now;

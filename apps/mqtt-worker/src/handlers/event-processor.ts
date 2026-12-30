@@ -110,7 +110,7 @@ export class WorkerEventProcessor {
       case 'otp.verify-request': {
         await this.deliveryService.verifyOtp({
           deviceId,
-          transactionId: event.transactionId ?? '',
+          transactionId: event.transactionId ?? null,
           otpCode: event.data.otpCode,
           messageId: event.messageId,
           sentAt: event.sentAt,

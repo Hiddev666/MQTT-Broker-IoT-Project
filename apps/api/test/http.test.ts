@@ -153,7 +153,7 @@ describe('Phase 3 API', () => {
     await repository.verifyOtp({
       deviceId: device?.id ?? '',
       transactionId: deliveryId,
-      candidateHash: hashOtp(created.body.data.otpCode, OTP_SECRET, deliveryId),
+      verifyCandidate: (id: string) => hashOtp(created.body.data.otpCode, OTP_SECRET, id),
       now: now.toISOString(),
       policy: { maxAttempts: 5, lockoutSeconds: 60, unlockWindowSeconds: 20 },
       command: {
@@ -334,7 +334,7 @@ describe('Phase 3 API', () => {
     const verification = await repository.verifyOtp({
       deviceId: device?.id ?? '',
       transactionId: deliveryId,
-      candidateHash: hashOtp(created.body.data.otpCode, OTP_SECRET, deliveryId),
+      verifyCandidate: (id: string) => hashOtp(created.body.data.otpCode, OTP_SECRET, id),
       now: now.toISOString(),
       policy: { maxAttempts: 5, lockoutSeconds: 60, unlockWindowSeconds: 20 },
       command: {
